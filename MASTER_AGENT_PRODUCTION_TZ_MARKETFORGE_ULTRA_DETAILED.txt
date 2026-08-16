@@ -1,0 +1,5133 @@
+MASTER AGENT PRODUCTION TZ
+==========================
+LOYIHA: MARKETFORGE — MULTI-VENDOR E-COMMERCE PLATFORM
+FORMAT: Agent Mode uchun yagona master execution prompt / technical specification
+MAQSAD: Existing repositoryni o‘rganib, production-style, testlangan, xavfsiz, deploy-ready e-commerce platformaga olib chiqish.
+MUHIM: BU HUJJATNI AGENT UCHUN ASOSIY SOURCE OF TRUTH SIFATIDA ISHLAT.
+
+======================================================================
+0. ENG MUHIM QOIDA
+======================================================================
+
+Agent ishni "bir martada hammasini yozib tashlash" usulida bajarmasin.
+
+Har bir bosqich:
+1) mavjud kodni o‘qisin;
+2) repository strukturasini tekshirsin;
+3) mavjud featurelarni inventarizatsiya qilsin;
+4) arxitekturani saqlasin;
+5) faqat kerakli fayllarni o‘zgartirsin;
+6) har bir feature uchun validation + authorization + API + DB + UI + error/loading/empty state + testni yopmasdan "done" demasin;
+7) build/test/lint/typecheck ishlamasdan yakunlangan deb hisoblamasin;
+8) secretsni source codega yozmasin;
+9) soxta payment success, soxta seller permission, soxta analytics yoki "TODO ni ishlayotgandek" ko‘rsatadigan placeholder yaratmasin;
+10) yakunda changed files, executed commands, test natijalari va qolgan muammolarni yozib bersin.
+
+"Page ochildi" = DONE EMAS.
+"API response qaytdi" = DONE EMAS.
+"UI ko‘rinyapti" = DONE EMAS.
+Feature faqat quyidagilarning hammasi ishlasa DONE:
+- UI
+- API
+- DB
+- validation
+- authorization
+- business rules
+- loading
+- empty
+- error
+- success feedback
+- mobile/responsive
+- test yoki aniq manual verification
+- documentation update kerak bo‘lsa yangilangan
+- existing flowlar buzilmagan
+
+======================================================================
+1. MAXFIYLIK VA AVVALGI .ENV HAQIDA QAT’IY QOIDA
+======================================================================
+
+User tomonidan chatga real credential/secrets yuborilgan. Agent ularni:
+- repositoryga qo‘shmasin;
+- READMEga yozmasin;
+- .env.example ga real qiymatda ko‘chirmasin;
+- source codega hard-code qilmasin;
+- logga chiqarmasin;
+- commit qilmasin.
+
+MUHIM SECURITY ACTION:
+Oldin yuborilgan MongoDB URI, JWT secretlari, SMTP API key va Stripe secret key endi compromised deb qaralsin.
+Production ishlatishdan oldin ularning barchasi ROTATE/REVOKE qilinsin.
+
+Agar providerda revoke/rotate qilish imkoni bo‘lsa:
+- MongoDB database user parolini yangila;
+- JWT_ACCESS_SECRET yangila;
+- JWT_REFRESH_SECRET yangila;
+- SMTP/Resend API keyni revoke qilib yangi key ol;
+- Stripe test secret/webhook secretni rotate qil.
+
+Production repository:
+- .env
+- .env.local
+- .env.production
+- *.pem
+- credential JSON
+- local secrets
+hech qachon commit qilinmasin.
+
+.gitignore kamida:
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+coverage/
+uploads/
+*.log
+.DS_Store
+.vscode/
+.idea/
+
+README faqat:
+.env.example
+demo credentials (faqat demo uchun va real production secrets emas)
+provider setup instructions
+ko‘rsatsin.
+
+======================================================================
+2. LOYIHA POZITSIYASI
+======================================================================
+
+Bu oddiy "MERN shop" emas.
+
+Bu:
+- real business-style multi-vendor marketplace;
+- GitHub flagship portfolio;
+- Fiverr/Upwork uchun modular service proof;
+- keyinchalik custom e-commerce buildlarga foundation;
+- React + TypeScript + Node + Express + MongoDB + Stripe/test payment + realtime + admin/seller dashboardsni ko‘rsatadigan real product.
+
+Asosiy narrative:
+
+"Bu React frontend emas. Bu frontend, REST API, database, authentication, roles, payment integration, orders, seller workflow, admin analytics, realtime notifications va security controlsga ega production-style multi-vendor commerce platform."
+
+Project naming:
+- PRIMARY: MarketForge
+- Alternative legacy names in old docs: MarketFlow / ShopVerse
+- Existing repository name/brandingni saqlash kerak bo‘lsa saqlansin.
+- Agar loyiha hali nomlanmagan bo‘lsa, MarketForge ishlatilsin.
+- Namingni sabab-siz qayta-qayta almashtirish taqiqlanadi.
+
+======================================================================
+3. PRODUCT GOALS
+======================================================================
+
+P0:
+- ishlaydigan customer storefront
+- authentication
+- product catalog
+- search/filter/sort
+- cart
+- checkout
+- server-side total calculation
+- payment integration architecture
+- test payment
+- orders
+- admin CRUD
+- responsive premium UI
+- seed/demo data
+- deployment
+- README
+- tests
+- security
+
+P1:
+- seller onboarding
+- public store
+- seller dashboard
+- seller products
+- seller orders
+- earnings
+- commission
+- reviews
+- wishlist
+- notifications
+- realtime events
+- analytics
+
+P2:
+- promotions
+- flash sales
+- payout workflow simulation
+- abandoned cart
+- recommendations
+- product comparison
+- gift cards
+- AI-assisted features
+- advanced search architecture
+
+P3:
+- queues
+- Redis
+- background jobs
+- observability
+- CI/CD
+- Docker
+- object storage strategy
+- advanced search engine
+- microservice extraction only when justified
+- Next.js/NestJS/Spring Boot evolution
+
+72-hour Revenue MVP birinchi maqsad:
+Auth -> Products -> Search -> Cart -> Checkout -> Payment test -> Orders -> Admin -> Responsive UI -> README -> Demo.
+
+Full flagshipni 72 soatda tugatishga urinish kerak emas.
+
+======================================================================
+4. TECH STACK
+======================================================================
+
+Frontend:
+- React 18+
+- TypeScript strict
+- Vite
+- React Router
+- Redux Toolkit
+- RTK Query as main server-state/cache layer
+- Tailwind CSS
+- shadcn/ui or equivalent quality component system
+- React Hook Form
+- Zod
+- Recharts
+- Socket.IO client
+- Framer Motion only where useful
+- Axios only where RTK Query is not appropriate
+- i18n architecture, Uzbek as first-class language
+
+Backend:
+- Node.js
+- Express.js
+- TypeScript strict
+- REST API
+- Socket.IO
+- Mongoose
+- Zod preferred for validation
+- JWT
+- short-lived access token
+- refresh token rotation
+- bcrypt/argon2
+- Helmet
+- CORS allowlist
+- rate limiting
+- centralized error handling
+- service layer
+- repositories only where useful
+- structured logging
+- OpenAPI/Swagger documentation
+
+Testing:
+- Vitest or Jest
+- Supertest
+- Playwright or Cypress
+- TypeScript typecheck
+- ESLint
+- Prettier
+
+External:
+- MongoDB Atlas
+- Cloudinary
+- Resend or another transactional email provider
+- Stripe test mode for portfolio/testing
+- Local Uzbekistan payment providers through adapter architecture for real local payment:
+  Click / Uzum Bank / Octo / other legally available provider
+- Redis optional later
+
+======================================================================
+5. DEPLOYMENT / FREE-FIRST STRATEGY
+======================================================================
+
+As of 2026-08-15, free tier means:
+"technically available at $0 under current limits", not "unlimited production".
+
+Recommended $0-first architecture:
+
+A) Frontend:
+- Render Static Site OR Cloudflare Pages.
+- Do NOT use GitHub Pages for actual e-commerce checkout/transaction site; GitHub explicitly says Pages is not intended/allowed for online business/e-commerce commercial transactions.
+- Vercel Hobby exists, but its current terms restrict Hobby to personal/non-commercial use. Therefore for a Fiverr/commercial demo deployment prefer Render Static Site or Cloudflare Pages, not Vercel Hobby.
+
+B) Backend:
+- Render Web Service free tier can be used for prototype/demo.
+- IMPORTANT: free service spins down after inactivity and is therefore not equal to always-on production.
+- Socket.IO works but wake/sleep behaviour must be documented.
+- For real commercial production traffic, use paid always-on infrastructure when revenue appears.
+
+C) Database:
+- MongoDB Atlas Free Cluster.
+- Free cluster is suitable for development/small proof-of-concept.
+- Free cluster limitations must be documented.
+- Do not put public DB credentials in client.
+
+D) Images:
+- Cloudinary free plan can be used for demo/small scale image hosting, transformations and CDN.
+- Validate MIME type, max size, max count.
+- Store publicId and URL.
+- Never trust filename or MIME from browser alone.
+
+E) Email:
+- Resend free plan is suitable for early transactional email.
+- Current free plan provides a monthly allowance and daily limit; design provider abstraction so another provider can replace it.
+- Use verified sender/domain when production sending requires it.
+- Do not send secrets or reset tokens in logs.
+
+F) Static delivery:
+- Cloudflare Pages free is viable for static frontend; static asset requests are free under current plan limits.
+- Render Static Site is also acceptable.
+
+G) Local Uzbekistan payments:
+- Stripe is NOT currently listed by Stripe as a supported merchant country for Uzbekistan.
+- Therefore the app must NOT pretend that a merchant in Uzbekistan can simply open a Stripe production account.
+- Stripe integration remains test/demo integration unless the business is legally established in a Stripe-supported country and meets Stripe requirements there.
+- For Uzbek real payments, use a PAYMENT PROVIDER ADAPTER and support a locally available merchant provider after onboarding, e.g.:
+  * Click Business
+  * Uzum Bank Partners
+  * Octo
+  * another currently available licensed gateway if the business qualifies.
+- Provider onboarding is not assumed to be free. Do not hard-code "free" claim.
+- Store payment abstraction must support:
+  create payment
+  verify
+  cancel
+  refund
+  status
+  webhook
+  receipt/fiscalization hooks where required.
+
+======================================================================
+6. UZBEKISTAN / O‘ZBEK TILI SUPPORT
+======================================================================
+
+Uzbek language must be treated as a real product requirement, not a text replacement.
+
+Primary locales:
+- uz (Latin)
+- ru
+- en
+
+Currency:
+- default market locale may use UZS
+- internal monetary values MUST be stored as integer minor units where appropriate, or a documented exact-money strategy
+- never use floating-point arithmetic for financial business logic without a safe abstraction
+- display formatting must follow locale
+
+Timezone:
+- default application timezone: Asia/Tashkent
+- all timestamps stored in UTC
+- displayed using user/application timezone
+
+Text:
+- no mixed language on one screen unless deliberate;
+- user-facing Uzbek should be natural, not raw translation;
+- validation errors should have Uzbek/Russian/English strings;
+- date/number/currency format should follow selected locale.
+
+Content fields:
+- product title
+- short description
+- long description
+- SEO title
+- SEO description
+may support localized values later:
+{
+  uz: {...},
+  ru: {...},
+  en: {...}
+}
+
+Do not hard-code UI strings in arbitrary components.
+Use centralized translation keys.
+
+RTL is NOT required for Uzbek/Russian/English.
+
+Accessibility:
+- labels
+- focus states
+- keyboard navigation where appropriate
+- semantic buttons/links
+- aria labels
+- contrast
+- error messages connected to inputs
+
+======================================================================
+7. ROLES AND AUTHORIZATION
+======================================================================
+
+Roles:
+- guest
+- customer
+- seller
+- admin
+
+Guest:
+- browse
+- search
+- filter
+- view product
+- local wishlist if desired
+- local cart
+- checkout -> authentication or guest checkout according to configuration
+
+Customer:
+- profile
+- addresses
+- wishlist
+- cart
+- checkout
+- orders
+- reviews
+- notifications
+- support
+
+Seller:
+- seller application
+- onboarding
+- store
+- product CRUD for own products only
+- inventory
+- seller orders
+- earnings
+- commissions
+- payout request
+- analytics
+- settings
+
+Admin:
+- global management
+- users
+- sellers
+- stores
+- products
+- categories
+- brands
+- orders
+- coupons
+- promotions
+- banners
+- reviews
+- payouts
+- analytics
+- settings
+- audit logs
+
+CRITICAL:
+Authorization MUST be enforced on backend.
+Hidden frontend buttons are NOT authorization.
+
+Example:
+Seller A must never be able to edit Seller B's product by changing :id manually.
+Backend must verify:
+authenticated user
+-> role
+-> ownership/store relation
+-> resource status
+
+Admin has global access only where explicitly defined.
+
+======================================================================
+8. AUTHENTICATION
+======================================================================
+
+Requirements:
+- register
+- login
+- logout
+- access token
+- refresh token
+- refresh rotation
+- logout current session
+- logout all sessions
+- email verification
+- OTP verification
+- resend verification
+- forgot password
+- reset password
+- change password
+- soft account deletion
+- blocked account handling
+- session expiry handling
+- generic auth errors to reduce user enumeration
+- login rate limit
+- password strength
+- secure password hashing
+
+Token strategy:
+- access token: short lived
+- refresh token: longer lived
+- refresh token rotation
+- refresh token storage strategy must be secure
+- browser-facing refresh token should use httpOnly secure cookie where architecture permits
+- production sameSite policy must be explicit
+- CSRF mitigation must be considered for cookie-auth flows
+- never put long-lived secrets in localStorage
+
+Security:
+- JWT algorithm must be explicit and validated
+- issuer/audience should be considered
+- secret length must be strong
+- token reuse detection should be considered
+- invalidate refresh token family on suspicious reuse if feasible
+
+Email verification:
+- OTP/token
+- expiration
+- resend cooldown
+- max attempts
+- hashed token storage preferred
+- do not store plaintext reset/verification secret when avoidable
+
+======================================================================
+9. DATABASE COLLECTIONS
+======================================================================
+
+Core:
+- users
+- stores
+- products
+- categories
+- brands
+- carts
+- orders
+- sellerOrders
+- payments
+- coupons
+- reviews
+- wishlists
+- notifications
+- conversations
+- messages
+- payouts
+- banners
+- flashSales
+- auditLogs
+
+Recommended additional collections/structures:
+- sessions/refreshTokens if not embedded
+- emailVerificationTokens
+- passwordResetTokens
+- abandonedCarts
+- productViews/events if analytics require it
+
+Relations:
+User -> Orders
+User -> Store
+Store -> Products
+Product -> Category
+Product -> Store
+Order -> User
+Order -> SellerOrders
+SellerOrder -> Store
+SellerOrder -> Products
+Review -> User + Product + Order
+Payout -> Store/User
+
+======================================================================
+10. USER MODEL
+======================================================================
+
+Fields:
+- _id
+- name
+- email
+- passwordHash
+- role
+- avatar
+- phone
+- preferredLanguage
+- isVerified
+- isBlocked
+- addresses[]
+- wishlist
+- createdAt
+- updatedAt
+- lastSeen
+- accountStatus
+
+Address:
+- _id
+- title
+- fullName
+- phone
+- street
+- city
+- state/region
+- country
+- zipCode
+- isDefault
+
+Never trust:
+- role from request body
+- userId from request body for current user operations
+- ownership IDs sent by frontend
+
+======================================================================
+11. STORE / SELLER MODEL
+======================================================================
+
+Store:
+- ownerId
+- name
+- slug
+- description
+- logo
+- banner
+- email
+- phone
+- website
+- social links
+- business details
+- commissionRate
+- status
+- rating
+- reviewCount
+- totalSales
+- balance
+- totalEarnings
+- createdAt
+- approvedAt
+- rejectionReason where needed
+- suspendedAt/reason where needed
+
+Seller state:
+registered
+-> pending
+-> approved OR rejected
+-> active
+-> suspended
+
+Seller cannot become active without required approval rules.
+
+======================================================================
+12. PRODUCT MODEL
+======================================================================
+
+Product:
+- storeId
+- categoryId
+- subcategoryId
+- brandId
+- title
+- slug
+- shortDescription
+- description
+- price
+- compareAtPrice
+- discountPrice if used
+- discountPercent derived, not user-trusted
+- SKU
+- barcode optional
+- images[]
+- variants[]
+- stock
+- lowStockThreshold
+- soldCount
+- views
+- rating
+- reviewCount
+- tags[]
+- status
+- featured
+- flashSale reference/embedded data
+- SEO title
+- SEO description
+- createdAt
+- updatedAt
+- publishAt
+
+Variants:
+- variant ID
+- color
+- size
+- material
+- SKU
+- stock
+- price override/adjustment
+- images optional
+
+Lifecycle:
+draft -> review -> published -> paused -> archived
+
+Every seller product must have ownership relation to seller store.
+
+======================================================================
+13. CATEGORIES / BRANDS
+======================================================================
+
+Category:
+- name
+- slug
+- image
+- parent
+- level
+- isActive
+- SEO fields
+- localized fields
+
+Brand:
+- name
+- slug
+- logo
+- isActive
+
+Admin only for global CRUD unless product ownership rules explicitly allow seller-level category suggestions.
+
+======================================================================
+14. SEARCH / FILTER / SORT
+======================================================================
+
+Search MUST NOT be naive frontend includes().
+
+MVP:
+- title
+- description
+- tags
+- category
+- brand
+- pagination
+
+Advanced:
+- MongoDB text index
+- weighted search
+- prefix suggestions
+- recent searches
+- popular searches
+- seller suggestions
+- category-aware results
+- empty-state suggestions
+- architecture compatible with later dedicated search engine
+
+Filters:
+- category
+- subcategory
+- brand
+- price min/max
+- rating
+- color
+- size
+- seller
+- stock
+- discount
+- featured
+
+Sort:
+- newest
+- price low-high
+- price high-low
+- rating
+- popularity
+- biggest discount
+- most sold
+
+Pagination:
+- page
+- limit
+- total
+- total pages
+- next/previous
+
+Limits:
+- enforce safe max limit on backend
+- never allow ?limit=100000 style abuse
+
+URL state:
+- use URLSearchParams
+- shareable filters
+- back/forward navigation remains usable
+
+Search:
+- debounce
+- no request on every keystroke unless intentionally optimized
+- sanitize query
+- cap query length
+
+======================================================================
+15. CART ENGINE
+======================================================================
+
+Guest cart:
+- localStorage or equivalent
+- guest ID if server persistence is selected
+- variant-aware
+- quantity update
+- remove
+- clear
+
+Customer cart:
+- server persisted
+- multi-device sync
+- merge guest -> user on login
+
+Merge rules:
+- same product + same variant combine quantity
+- stock revalidated
+- price revalidated
+- unavailable item handled visibly
+- never blindly trust localStorage price
+
+Calculations:
+subtotal
+- item discounts
+- coupon discount
++ shipping
++ tax (if enabled)
+= total
+
+Server MUST recalculate all monetary values.
+
+Never accept final total from frontend as authoritative.
+
+======================================================================
+16. COUPON ENGINE
+======================================================================
+
+Types:
+- percentage
+- fixed amount
+- free shipping
+
+Rules:
+- minimum order
+- startAt
+- expiresAt
+- customer-only optional
+- seller-only optional
+- category restriction
+- product restriction
+- usage limit
+- per-user usage limit
+- active status
+
+Security:
+- eligibility on backend
+- amount on backend
+- usage race conditions must be handled
+- prevent coupon negative total
+- cap percentage/fixed discount correctly
+
+Coupon usage should be atomic or guarded against race conditions.
+
+======================================================================
+17. CHECKOUT
+======================================================================
+
+4-step:
+1. Address
+2. Shipping
+3. Payment
+4. Review/confirmation
+
+Shipping:
+- standard
+- express
+- pickup optional
+- future same-day
+
+Before order/payment creation backend MUST:
+- re-read products
+- verify seller active
+- verify stock
+- verify variant
+- re-read prices
+- recalculate discounts
+- revalidate coupon
+- calculate shipping
+- calculate tax abstraction
+- calculate final total
+- validate address data
+- generate authoritative order snapshot
+
+Order item must snapshot:
+- product
+- title
+- image
+- store
+- unit price
+- quantity
+- variant
+- any relevant tax/discount components
+
+This protects historical order integrity after product changes.
+
+======================================================================
+18. PAYMENT ARCHITECTURE
+======================================================================
+
+IMPORTANT:
+Stripe test integration is required for portfolio/demo.
+Stripe production merchant availability must NOT be assumed for Uzbekistan.
+
+Payment provider interface:
+- createPayment()
+- getPaymentStatus()
+- cancelPayment()
+- refundPayment()
+- handleWebhook()
+- getCheckoutUrl() where relevant
+
+Provider adapters:
+- StripeTestProvider
+- ClickProvider
+- UzumProvider
+- OctoProvider
+- Future providers
+
+Configuration:
+PAYMENT_PROVIDER=stripe_test
+or
+PAYMENT_PROVIDER=click
+or
+PAYMENT_PROVIDER=uzum
+etc.
+
+Payment record:
+- orderId
+- provider
+- providerPaymentId
+- amount
+- currency
+- status
+- raw/reference metadata
+- createdAt
+- updatedAt
+
+NEVER:
+- mark paid from frontend success page
+- trust price from browser
+- trust payment status from browser
+- fulfill an order before verified webhook/status according to provider workflow
+
+Stripe flow:
+Client
+-> backend checkout request
+-> backend validates
+-> Stripe session/payment intent
+-> customer pays in test mode
+-> Stripe webhook
+-> verify signature
+-> update payment
+-> finalize/order state
+-> notification
+
+Stripe webhook:
+- raw body preservation
+- signature verification
+- idempotency
+- duplicate event protection
+- transactionally safe state update
+
+Local Uzbek provider webhook:
+- validate provider signature/authentication
+- verify transaction ID and amount
+- idempotency
+- state transition rules
+- never trust client callback alone
+
+COD:
+- configurable
+- order paymentStatus=pending
+- orderStatus appropriate
+- admin/seller operational rules
+
+======================================================================
+19. ORDER ENGINE
+======================================================================
+
+Main order status:
+pending
+paid
+confirmed
+processing
+packed
+shipped
+delivered
+completed
+
+Alternative:
+cancelled
+failed
+refund_requested
+refund_pending
+refunded
+partially_refunded
+returned
+
+Only valid state transitions may be allowed.
+
+Customer:
+- list
+- detail
+- timeline
+- payment status
+- shipping status
+- invoice
+- cancel request
+- return request
+- refund request/status
+- reorder
+
+Seller:
+- see only own sellerOrders
+- confirm
+- process
+- ship
+- tracking number
+
+Admin:
+- all orders
+- filters
+- seller/customer/status/date
+- refunds
+- seller split
+
+Cancellation:
+- allowed only in configured states
+- reason required where appropriate
+
+Returns:
+- delivery window configurable
+- original order item required
+- review/payout effects documented
+
+Refund:
+- provider-aware
+- commission reversal must be calculated
+- seller earning reversal must be calculated
+- audit log required
+
+======================================================================
+20. MULTI-VENDOR ORDER SPLITTING
+======================================================================
+
+One customer order can contain multiple sellers.
+
+Example:
+Seller A: 2 items
+Seller B: 1 item
+
+Customer sees one parent order.
+Backend has seller sub-orders.
+
+sellerOrders:
+- storeId
+- items
+- subtotal
+- commission
+- sellerEarning
+- status
+- shipping data
+- tracking
+
+Seller A must never see Seller B's sellerOrder.
+
+======================================================================
+21. COMMISSION ENGINE
+======================================================================
+
+Never hard-code commission percentage in frontend.
+
+Priority:
+1. category-specific rate if configured
+2. seller-specific rate if configured
+3. global default
+
+Example:
+sale=100
+commission=10%
+platform=10
+seller gross=100
+seller net=90
+
+BUT:
+- refund => commission reversal
+- partial refund => proportional reversal
+- discounts/coupons must have explicit commission policy
+- shipping fee policy must be explicit
+- taxes must not accidentally become platform revenue
+
+Use integer/decimal-safe money abstraction.
+
+======================================================================
+22. SELLER WALLET / PAYOUT
+======================================================================
+
+Portfolio MVP can simulate payout workflow.
+Real payout system MUST NOT be faked.
+
+Balances:
+- gross sales
+- commission
+- net earnings
+- pending balance
+- available balance
+- paid out
+
+States:
+requested
+approved
+processing
+paid
+rejected
+
+Payout record:
+- store
+- amount
+- method
+- status
+- requestedAt
+- processedAt
+- reference
+- admin notes
+
+Real payment transfer provider is phase 2/3.
+Do not claim real payout if only internal accounting is implemented.
+
+======================================================================
+23. SELLER DASHBOARD
+======================================================================
+
+KPI:
+- today sales
+- monthly sales
+- orders
+- pending orders
+- products
+- low stock products
+- rating
+- available earnings
+
+Charts:
+- sales by day
+- top products
+- order status
+- revenue trend
+
+Tables:
+- recent orders
+- low stock
+- product performance
+
+Product pages:
+- create
+- edit
+- draft
+- publish
+- unpublish
+- archive
+- bulk actions if justified
+- variants
+- images
+- prices
+- inventory
+
+======================================================================
+24. ADMIN DASHBOARD
+======================================================================
+
+KPIs:
+- GMV
+- platform revenue
+- seller revenue
+- orders
+- customers
+- sellers
+- pending seller approvals
+- pending payouts
+- refunds
+- average order value
+
+Charts:
+- revenue over time
+- orders over time
+- top products
+- top sellers
+- top categories
+- payment methods
+- order statuses
+
+Live widgets:
+- new order
+- new seller
+- payout request
+- low stock
+
+Management:
+- users
+- sellers
+- stores
+- products
+- categories
+- brands
+- orders
+- coupons
+- banners
+- flash sales
+- reviews
+- payouts
+- reports
+- settings
+- audit logs
+
+Every CRUD:
+- list
+- search
+- filter
+- pagination
+- create
+- edit
+- archive/delete
+- status toggle
+- confirmation modal
+- optimistic update only when safe
+
+======================================================================
+25. REVIEWS / RATINGS
+======================================================================
+
+Rules:
+- only completed purchased product can be reviewed
+- one review per customer per purchased product/order item according to chosen rule
+- edit allowed
+- optional image upload
+- verified purchase badge
+- helpful votes
+- report
+- moderation
+- seller response
+- rating aggregation updates safely
+
+Never allow arbitrary frontend "verifiedPurchase=true".
+
+======================================================================
+26. WISHLIST / RECENTLY VIEWED / RECOMMENDATIONS
+======================================================================
+
+Wishlist:
+- add/remove
+- move to cart
+- stock status
+- optional price-drop notifications
+
+Recently viewed:
+- max count
+- local + optional server sync
+
+Recommendations:
+MVP deterministic only:
+- same category
+- same brand
+- same tags
+- similar price
+- popular
+- frequently purchased together if data exists
+
+AI not required for first production version.
+
+======================================================================
+27. FLASH SALES / PROMOTIONS
+======================================================================
+
+Flash Sale:
+- startsAt
+- endsAt
+- selected products
+- price
+- stock limit
+- active flag
+
+Frontend:
+- countdown
+- badge
+- limited stock
+
+Backend:
+- server checks validity
+- never trust client timer
+- final price comes from backend
+
+Promotions:
+- coupon campaign
+- category discount
+- seller promotion
+- featured collection
+- referral later
+
+======================================================================
+28. NOTIFICATIONS
+======================================================================
+
+Channels:
+- in-app
+- email
+- push later
+
+Events:
+- registration
+- verification
+- password reset
+- order created
+- payment success
+- payment failure
+- order shipped
+- delivered
+- refund
+- seller approval
+- payout update
+- new message
+- price drop
+- low stock
+
+Use notification service.
+Do NOT scatter email logic inside controllers.
+
+Notification model:
+- userId
+- type
+- title
+- message
+- reference
+- isRead
+- createdAt
+
+======================================================================
+29. REAL-TIME SOCKET.IO
+======================================================================
+
+Customer:
+- order status update
+- support messages
+
+Seller:
+- new order
+- order update
+- low stock
+- chat
+
+Admin:
+- live order feed
+- seller registration
+- payout request
+- support conversation
+
+Rooms:
+- user:{id}
+- seller:{storeId}
+- admin
+- conversation:{conversationId}
+
+Security:
+- socket auth
+- role validation
+- room authorization
+- disconnect cleanup
+- no broadcasting private data to all users
+
+Realtime must be UX enhancement, not source of truth.
+
+If Socket.IO fails:
+- application core REST flows must remain functional.
+
+======================================================================
+30. CHAT FOUNDATION
+======================================================================
+
+Phase later:
+- customer <-> seller
+- customer <-> support
+- admin <-> seller
+
+Models:
+Conversation
+Message
+
+Need:
+- authorization
+- unread count
+- pagination
+- message timestamps
+- soft delete/moderation strategy later
+
+Do not expose arbitrary conversation IDs without membership checks.
+
+======================================================================
+31. EMAIL
+======================================================================
+
+Provider abstraction:
+EmailProvider:
+- sendVerification()
+- sendPasswordReset()
+- sendOrderConfirmation()
+- sendPaymentSuccess()
+- sendShippingUpdate()
+- sendSellerApproval()
+- sendPayoutUpdate()
+- sendAbandonedCart()
+
+Templates:
+- responsive HTML
+- plain-text fallback
+- localization
+- no secrets
+- no raw JWT in email
+
+Reset URL should contain one-time token, not a reusable access token.
+
+Current free-first option:
+Resend free plan can be used for early transactional volume within current free limits.
+Production sender/domain verification should be done before serious commercial sending.
+
+======================================================================
+32. IMAGE UPLOAD
+======================================================================
+
+Cloudinary preferred for portfolio.
+
+Assets:
+- product images
+- avatars
+- store logo
+- store banner
+- admin banners
+- review images
+
+Validation:
+- MIME
+- actual file signature where practical
+- size
+- dimensions
+- max count
+- image-only allowlist
+- sanitize names
+
+Do not allow arbitrary server file write.
+
+UI:
+- drag/drop
+- preview
+- reorder
+- primary image
+- delete
+- upload progress
+
+Store:
+- url
+- publicId
+- width/height optional
+- alt text
+
+======================================================================
+33. SEO
+======================================================================
+
+Product:
+- slug
+- title
+- meta description
+- canonical optional
+- structured data where appropriate
+
+Category:
+- SEO title
+- description
+
+Store:
+- public slug
+- SEO metadata
+
+SPA limitation:
+README should be honest that pure React SPA has SEO limitations compared with SSR/SSG.
+Next.js migration can be a future version.
+
+Need:
+- sitemap
+- robots
+- semantic headings
+- image alt
+- descriptive URLs
+- Open Graph metadata
+- JSON-LD for product pages where appropriate
+
+======================================================================
+34. UI/UX
+======================================================================
+
+Must NOT look like a tutorial.
+
+Style:
+- premium spacing
+- clean typography
+- strong hierarchy
+- responsive grids
+- polished cards
+- sticky nav
+- consistent radius
+- consistent spacing scale
+- controlled animations
+- useful microinteractions
+
+Customer:
+- mobile-first
+
+Admin:
+- desktop-first but responsive enough
+
+Mandatory states:
+- loading skeleton
+- empty state
+- error state
+- success state
+- unauthorized
+- forbidden 403
+- not found 404
+- offline/connection state where practical
+
+Avoid:
+- giant generic gradients
+- Amazon/Flipkart copy
+- fake analytics without labels
+- unusable tables
+- over-animation
+- random colors everywhere
+- copied copyrighted assets
+
+======================================================================
+35. ROUTING
+======================================================================
+
+Public:
+/
+ /products
+ /products/:slug
+ /categories/:slug
+ /stores/:slug
+ /search
+ /flash-sale
+ /login
+ /register
+ /forgot-password
+
+Customer:
+ /cart
+ /checkout
+ /orders
+ /orders/:id
+ /wishlist
+ /account
+ /account/profile
+ /account/addresses
+ /account/notifications
+ /account/security
+
+Seller:
+ /seller
+ /seller/products
+ /seller/products/new
+ /seller/products/:id/edit
+ /seller/orders
+ /seller/earnings
+ /seller/payouts
+ /seller/store
+ /seller/settings
+
+Admin:
+ /admin
+ /admin/products
+ /admin/categories
+ /admin/orders
+ /admin/users
+ /admin/sellers
+ /admin/coupons
+ /admin/flash-sales
+ /admin/reviews
+ /admin/reports
+ /admin/settings
+
+Route guards:
+- RequireAuth
+- RequireRole
+- RequireSellerOwnership where applicable
+- RequireApprovedSeller
+
+======================================================================
+36. API VERSIONING
+======================================================================
+
+Preferred:
+ /api/v1/...
+
+All new endpoints should use v1.
+
+Response envelope must be consistent, e.g.:
+
+{
+  "success": true,
+  "data": ...,
+  "meta": ...,
+  "error": null
+}
+
+Error:
+{
+  "success": false,
+  "data": null,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Readable message",
+    "details": [...]
+  }
+}
+
+Use proper HTTP status codes.
+
+Do not leak stack traces in production.
+
+======================================================================
+37. API CONTRACT — CORE
+======================================================================
+
+AUTH:
+POST /api/v1/auth/register
+POST /api/v1/auth/login
+POST /api/v1/auth/refresh
+POST /api/v1/auth/logout
+POST /api/v1/auth/verify-email
+POST /api/v1/auth/forgot-password
+POST /api/v1/auth/reset-password
+GET  /api/v1/auth/me
+
+USER:
+GET    /api/v1/users/profile
+PATCH  /api/v1/users/profile
+PATCH  /api/v1/users/change-password
+GET    /api/v1/users/addresses
+POST   /api/v1/users/addresses
+PATCH  /api/v1/users/addresses/:id
+DELETE /api/v1/users/addresses/:id
+GET    /api/v1/users/wishlist
+POST   /api/v1/users/wishlist/:productId
+DELETE /api/v1/users/wishlist/:productId
+GET    /api/v1/users/notifications
+
+PRODUCTS:
+GET    /api/v1/products
+GET    /api/v1/products/:slug
+GET    /api/v1/products/featured
+GET    /api/v1/products/flash-sale
+GET    /api/v1/products/:id/reviews
+POST   /api/v1/products/:id/reviews
+GET    /api/v1/products/:id/related
+
+CATEGORIES:
+GET    /api/v1/categories
+GET    /api/v1/categories/:slug
+
+BRANDS:
+GET    /api/v1/brands
+
+CART:
+GET    /api/v1/cart
+POST   /api/v1/cart/items
+PATCH  /api/v1/cart/items/:itemId
+DELETE /api/v1/cart/items/:itemId
+POST   /api/v1/cart/merge
+POST   /api/v1/cart/apply-coupon
+DELETE /api/v1/cart/coupon
+DELETE /api/v1/cart
+
+CHECKOUT:
+POST   /api/v1/checkout/validate
+POST   /api/v1/checkout/session
+
+PAYMENTS:
+POST   /api/v1/payments/webhook
+GET    /api/v1/payments/history
+
+ORDERS:
+POST   /api/v1/orders
+GET    /api/v1/orders/me
+GET    /api/v1/orders/:id
+PATCH  /api/v1/orders/:id/cancel
+POST   /api/v1/orders/:id/return
+POST   /api/v1/orders/:id/refund-request
+
+STORES:
+GET    /api/v1/stores/:slug
+GET    /api/v1/stores/:slug/products
+
+SELLER:
+POST   /api/v1/sellers/apply
+GET    /api/v1/sellers/me
+PATCH  /api/v1/sellers/me
+GET    /api/v1/sellers/me/products
+POST   /api/v1/sellers/me/products
+PATCH  /api/v1/sellers/me/products/:id
+DELETE /api/v1/sellers/me/products/:id
+GET    /api/v1/sellers/me/orders
+PATCH  /api/v1/sellers/me/orders/:id/status
+GET    /api/v1/sellers/me/earnings
+POST   /api/v1/sellers/me/withdrawals
+
+ADMIN:
+GET    /api/v1/admin/dashboard
+GET    /api/v1/admin/users
+GET    /api/v1/admin/sellers
+PATCH  /api/v1/admin/sellers/:id/approve
+PATCH  /api/v1/admin/sellers/:id/reject
+PATCH  /api/v1/admin/sellers/:id/suspend
+GET    /api/v1/admin/orders
+GET    /api/v1/admin/products
+GET    /api/v1/admin/reports/revenue
+GET    /api/v1/admin/reports/orders
+GET    /api/v1/admin/payouts
+
+Do not duplicate endpoint families without a documented reason.
+
+======================================================================
+38. FOLDER STRUCTURE
+======================================================================
+
+Preferred monorepo:
+
+marketforge/
+  client/
+    src/
+      app/
+      components/
+      features/
+        auth/
+        products/
+        categories/
+        cart/
+        checkout/
+        orders/
+        wishlist/
+        notifications/
+        seller/
+        admin/
+      pages/
+      layouts/
+      hooks/
+      services/
+      lib/
+      types/
+      utils/
+      i18n/
+  server/
+    src/
+      config/
+      controllers/
+      routes/
+      models/
+      services/
+      repositories/
+      middlewares/
+      validators/
+      sockets/
+      jobs/
+      utils/
+      types/
+      app.ts
+      server.ts
+    tests/
+  shared/
+  docs/
+    architecture.md
+    api.md
+    database.md
+    agent-tasks.md
+    deployment.md
+    security.md
+    fiverr-offer.md
+  screenshots/
+  scripts/
+  .env.example
+  README.md
+
+IMPORTANT:
+If existing project architecture is already good, preserve it.
+Do not refactor everything just to match this tree.
+
+======================================================================
+39. DATABASE INDEXES
+======================================================================
+
+At minimum evaluate:
+Product.slug unique
+Product.categoryId
+Product.storeId
+Product.price
+Product.createdAt
+Product.rating
+Product.title/search fields
+Order.userId
+Order.status
+Order.createdAt
+Order.sellerOrders.storeId if embedded/queryable
+Store.slug unique
+Store.ownerId unique if one store/user
+Coupon.code unique
+
+Index only with measured/query justification.
+Avoid index explosion.
+
+======================================================================
+40. MONEY SAFETY
+======================================================================
+
+Financial logic is critical.
+
+Do not use:
+price = 0.1 + 0.2 style raw floating-point business logic without safe handling.
+
+Prefer:
+- integer minor units
+OR
+- Decimal128
+OR
+- a well-tested money utility.
+
+Requirements:
+- subtotal exact
+- shipping exact
+- discounts exact
+- tax exact
+- commission exact
+- refunds exact
+- currency explicit
+- no negative final totals
+- max discount safe
+- rounding rule documented
+
+Every payment/order record must include:
+- currency
+- amount
+- provider
+- status
+
+For UZS:
+display using Intl.NumberFormat('uz-UZ', {style:'currency', currency:'UZS'}) or a documented formatter.
+
+======================================================================
+41. SECURITY HARDENING
+======================================================================
+
+Mandatory:
+- Helmet
+- strict CORS
+- rate limiting
+- request body limits
+- validation
+- sanitization
+- auth middleware
+- role middleware
+- ownership checks
+- file upload validation
+- secure cookies
+- JWT validation
+- webhook verification
+- idempotency
+- audit logs for privileged actions
+- no secrets in Git
+- no PII in logs
+- no password logs
+- no token logs
+- no full payment card data storage
+
+Also consider:
+- CSRF protection for cookie-auth state-changing requests
+- NoSQL injection protection through schema validation and safe query construction
+- prototype pollution mitigation
+- ReDoS-resistant regex usage
+- safe redirects
+- open redirect prevention
+- SSRF awareness if remote image fetch is supported
+- path traversal prevention
+- resource ownership validation
+- pagination limits
+- request timeout
+
+Do not claim "SQL injection prevention" as the main Mongo protection. The real requirement is NoSQL injection/query safety.
+
+======================================================================
+42. RATE LIMITING
+======================================================================
+
+Separate limits:
+- login
+- register
+- password reset
+- OTP verification
+- public search
+- cart mutation
+- checkout
+- payment create
+- webhook
+- admin
+- file upload
+
+Use route-specific or tiered policies.
+
+======================================================================
+43. OBSERVABILITY
+======================================================================
+
+MVP:
+- structured server logs
+- request ID
+- error ID
+- timestamp
+- method/path/status/duration
+
+Do not log:
+- passwords
+- JWT
+- refresh tokens
+- API keys
+- payment secrets
+- sensitive user fields
+
+Later:
+- Sentry or equivalent
+- uptime monitoring
+- metrics
+- tracing
+
+======================================================================
+44. TEST STRATEGY
+======================================================================
+
+UNIT:
+- money calculation
+- discount
+- coupon
+- commission
+- refund reversal
+- seller payout calculation
+- state transition validation
+
+INTEGRATION:
+- register/login
+- refresh
+- logout
+- product CRUD
+- seller ownership
+- admin access
+- cart
+- merge
+- checkout validation
+- order creation
+- payment webhook
+- coupon
+- reviews
+- seller order visibility
+
+E2E critical:
+1. Customer registers
+2. logs in
+3. searches
+4. filters
+5. opens product
+6. selects variant
+7. adds cart
+8. applies coupon
+9. checkout
+10. Stripe test payment
+11. webhook confirms
+12. order appears
+13. seller sees own sellerOrder
+14. seller updates status
+15. customer sees status
+16. admin sees order/revenue
+
+Admin:
+- login
+- seller approval
+- product moderation
+- order view
+- report view
+
+Seller:
+- apply
+- approval
+- create product
+- receive order
+- update order
+- earnings
+
+Negative tests:
+- wrong role
+- missing auth
+- wrong owner
+- invalid ID
+- invalid coupon
+- insufficient stock
+- duplicate webhook
+- forged webhook
+- modified client total
+- modified client commission
+- malicious upload
+
+======================================================================
+45. QUALITY GATES
+======================================================================
+
+Before each major completion:
+
+npm/pnpm scripts should provide:
+lint
+typecheck
+test
+test:coverage (where appropriate)
+build
+dev
+seed
+
+Definition of technical completion:
+- lint passes
+- typecheck passes
+- build passes
+- unit/integration tests pass
+- E2E critical path passes where environment supports it
+- no known blocker
+- no secret scan violation
+- no broken core flow
+
+If tests cannot run due to missing external credential:
+- create a safe mock/test adapter
+- clearly document blocked external integration
+- do not fake successful production verification
+
+======================================================================
+46. SEED DATA
+======================================================================
+
+Demo seed:
+- 1 admin
+- 2-5 sellers
+- 20-50+ products
+- 5-10 categories
+- 5-10 brands
+- 20+ reviews
+- multiple coupons
+- flash sale
+- example orders
+- example payouts
+- notifications
+
+Demo accounts:
+- admin
+- seller
+- customer
+
+Demo credentials:
+- development-only
+- never reuse production passwords
+- document in README only as demo values
+- no real secrets
+
+Seed must be idempotent:
+Running seed twice should not create uncontrolled duplicates.
+
+======================================================================
+47. README / DOCUMENTATION
+======================================================================
+
+README must contain:
+1. overview
+2. business problem
+3. architecture
+4. features
+5. tech stack
+6. screenshots
+7. demo credentials
+8. local setup
+9. environment variables
+10. API documentation
+11. database model overview
+12. security
+13. testing
+14. deployment
+15. limitations
+16. roadmap
+17. future scale plan
+18. Uzbek/local payment note
+19. Stripe test-mode note
+
+Additional docs:
+docs/architecture.md
+docs/api.md
+docs/database.md
+docs/agent-tasks.md
+docs/deployment.md
+docs/security.md
+docs/fiverr-offer.md
+
+Swagger/OpenAPI:
+- keep in sync with actual routes.
+
+======================================================================
+48. DEPLOYMENT CONFIG
+======================================================================
+
+Development:
+NODE_ENV=development
+PORT=5000
+CLIENT_URL=http://localhost:5173
+
+Production:
+NODE_ENV=production
+PORT injected by host when required
+CLIENT_URL=actual deployed frontend URL
+COOKIE/SAMESITE/SECURE flags configured for real domain
+CORS exact allowlist
+
+Environment variable names:
+NODE_ENV
+PORT
+MONGO_URI
+JWT_ACCESS_SECRET
+JWT_REFRESH_SECRET
+JWT_ACCESS_EXPIRES_IN
+JWT_REFRESH_EXPIRES_IN
+CLIENT_URL
+
+EMAIL:
+SMTP_HOST or provider-specific API
+SMTP_PORT
+SMTP_USER
+SMTP_PASS
+SMTP_FROM
+
+UPLOAD:
+UPLOAD_DIR
+MAX_FILE_SIZE_MB
+
+CLOUDINARY:
+CLOUDINARY_CLOUD_NAME
+CLOUDINARY_API_KEY
+CLOUDINARY_API_SECRET
+
+PAYMENTS:
+PAYMENT_PROVIDER
+STRIPE_SECRET_KEY
+STRIPE_WEBHOOK_SECRET
+STRIPE_SUCCESS_URL
+STRIPE_CANCEL_URL
+
+LOCAL PROVIDERS should use separate keys/namespaces, e.g.:
+CLICK_MERCHANT_ID
+CLICK_SERVICE_ID
+CLICK_SECRET_KEY
+UZUM_SERVICE_ID
+UZUM_LOGIN
+UZUM_PASSWORD
+OCTO_SHOP_ID
+OCTO_SECRET
+Use exact provider docs and actual credentials only when onboarding is completed.
+
+NEVER put backend payment secrets into VITE_* variables.
+
+======================================================================
+49. PRODUCTION DEPLOYMENT RECOMMENDATION
+======================================================================
+
+FREE-FIRST DEMO:
+Frontend:
+- Render Static Site OR Cloudflare Pages
+Backend:
+- Render Web Service
+DB:
+- MongoDB Atlas Free
+Images:
+- Cloudinary Free
+Email:
+- Resend Free
+Code:
+- GitHub
+Payment:
+- Stripe TEST for portfolio OR local provider in test/sandbox if available
+
+REAL COMMERCIAL:
+- paid always-on backend
+- paid database tier when required
+- custom domain
+- real provider merchant account
+- real email domain
+- monitoring
+- backups
+- secrets manager
+- proper logging
+- CI/CD
+
+DO NOT claim the free tier is "production-grade for unlimited real business traffic".
+Call it:
+- portfolio/demo production-style
+or
+- early-stage low-traffic deployment.
+
+======================================================================
+50. LOCAL UZBEK PAYMENT ADAPTER
+======================================================================
+
+Implement generic abstraction first.
+
+Example:
+
+interface PaymentProvider {
+  createCheckout(input): Promise<CheckoutResult>;
+  getStatus(input): Promise<PaymentStatus>;
+  refund(input): Promise<RefundResult>;
+  cancel(input): Promise<CancelResult>;
+  verifyWebhook(input): Promise<VerifiedEvent>;
+}
+
+Then:
+StripeProvider
+ClickProvider
+UzumProvider
+OctoProvider
+
+Provider capabilities should be declared:
+supportsCard
+supportsUzcard
+supportsHumo
+supportsUzumApp
+supportsRefund
+supportsWebhook
+supportsRecurring
+supportsInstallment
+supportsFiscalization
+
+Do not ship provider integration with guessed field names.
+Use provider's current developer documentation and exact contract.
+
+Merchant onboarding may require:
+- business registration
+- TIN/STIR
+- contract
+- settlement account
+- provider approval
+Therefore this is not assumed to be $0.
+
+======================================================================
+51. AGENT EXECUTION MODEL
+======================================================================
+
+DO NOT:
+"Build the entire app."
+
+DO:
+small verifiable tasks.
+
+Every task format:
+
+TASK ID
+CONTEXT
+GOAL
+FILES TO INSPECT
+FILES TO CHANGE
+REQUIREMENTS
+BUSINESS RULES
+SECURITY
+API CONTRACT
+DB CHANGES
+UI
+TESTS
+ACCEPTANCE CRITERIA
+DONE CHECKLIST
+VERIFICATION COMMANDS
+
+======================================================================
+52. AGENT TASK PLAN
+======================================================================
+
+AGENT 00 — REPOSITORY AUDIT
+- inspect existing repository
+- identify client/server/shared
+- inspect package files
+- inspect .env.example
+- inspect existing routes/models
+- identify implemented/unimplemented features
+- do NOT change code
+Deliver:
+- architecture report
+- risk report
+- missing features
+- dependency report
+- next task list
+
+AGENT 01 — ARCHITECTURE FOUNDATION
+- package setup
+- TS strict
+- lint
+- prettier
+- env validation
+- shared types
+- base error class
+- request ID
+- config loader
+- health endpoint
+Acceptance:
+- app starts
+- env validation fails fast for missing required variables
+- /health works
+- build/typecheck pass
+
+AGENT 02 — BACKEND FOUNDATION
+- Express app
+- middleware order
+- Helmet
+- CORS
+- rate limit
+- validation
+- error handler
+- logging
+- 404
+Acceptance:
+- malformed request safe
+- stack hidden in production
+
+AGENT 03 — DATABASE
+- Mongo connection
+- Mongoose config
+- graceful shutdown
+- indexes
+- connection health
+Acceptance:
+- connect/disconnect handled
+- no credentials logged
+
+AGENT 04 — AUTH
+- register
+- login
+- refresh
+- logout
+- role guards
+- email verification foundation
+- password reset foundation
+Acceptance:
+- refresh rotation
+- blocked user rejected
+- passwords never returned
+- tests pass
+
+AGENT 05 — USER
+- profile
+- addresses
+- wishlist
+- password change
+Acceptance:
+- current-user ownership safe
+
+AGENT 06 — CATALOG
+- categories
+- brands
+- products
+- variants
+- product ownership
+- indexes
+Acceptance:
+- seller own resources only
+- admin global
+- pagination/search
+
+AGENT 07 — CUSTOMER STOREFRONT
+- home
+- listing
+- detail
+- filter
+- search
+- responsive UI
+Acceptance:
+- no fake content
+- loading/empty/error
+
+AGENT 08 — CART
+- guest cart
+- user cart
+- merge
+- server recalculation
+- coupon foundation
+Acceptance:
+- modified local price ignored
+- stock revalidated
+
+AGENT 09 — CHECKOUT
+- address
+- shipping
+- order validation
+- seller split
+- totals
+Acceptance:
+- backend computes authoritative total
+
+AGENT 10 — PAYMENT
+- payment interface
+- Stripe test
+- webhook
+- idempotency
+- payment history
+Acceptance:
+- payment success ONLY after verification
+
+AGENT 11 — ORDER
+- order lifecycle
+- cancellation
+- returns
+- refunds
+- sellerOrders
+Acceptance:
+- valid state transitions only
+- ownership protected
+
+AGENT 12 — SELLER
+- seller apply
+- store
+- seller dashboard
+- seller product management
+- seller order management
+- earnings
+Acceptance:
+- strict isolation
+
+AGENT 13 — ADMIN
+- dashboard
+- users
+- sellers
+- orders
+- products
+- categories
+- coupons
+- reviews
+- reports
+- settings
+Acceptance:
+- privileged routes protected
+- audit logs for sensitive actions
+
+AGENT 14 — REVIEWS/WISHLIST
+- purchase verification
+- moderation
+- wishlist
+- recently viewed
+
+AGENT 15 — REALTIME
+- Socket.IO auth
+- rooms
+- order events
+- notifications
+- chat foundation
+Acceptance:
+- no private event leakage
+
+AGENT 16 — EMAIL
+- provider abstraction
+- templates
+- localized emails
+- Resend integration
+Acceptance:
+- failures don't corrupt order state
+- email retry strategy documented
+
+AGENT 17 — MEDIA
+- Cloudinary
+- secure upload
+- transformations
+- primary image
+Acceptance:
+- file validation
+- no arbitrary local file execution
+
+AGENT 18 — PROMOTIONS
+- flash sales
+- coupons
+- banners
+- featured
+Acceptance:
+- server-side validity
+
+AGENT 19 — ANALYTICS
+- admin KPIs
+- seller KPIs
+- charts
+- CSV reports
+Acceptance:
+- no fake numbers
+- query efficiency acceptable
+
+AGENT 20 — UZBEKIZATION
+- i18n
+- uz/ru/en
+- UZS formatting
+- Asia/Tashkent display timezone
+- translated errors/forms
+Acceptance:
+- no missing translation keys in tested routes
+
+AGENT 21 — LOCAL PAYMENT ADAPTER
+- interface
+- one provider sandbox if credentials/onboarding available
+- provider docs
+- webhook
+- status mapping
+Acceptance:
+- exact official provider contract
+- otherwise leave provider adapter scaffold marked as integration-pending, not fake
+
+AGENT 22 — SECURITY AUDIT
+- auth
+- permissions
+- input validation
+- NoSQL injection
+- upload
+- CORS
+- rate limiting
+- secrets scan
+- webhook security
+Acceptance:
+- documented findings and fixes
+
+AGENT 23 — PERFORMANCE
+- DB indexes
+- pagination
+- lean/projection
+- lazy loading
+- RTK Query cache
+- debounce
+- image optimization
+Acceptance:
+- no N+1 obvious patterns
+- no 500-item overfetch for 20-item screen
+
+AGENT 24 — TEST / E2E
+- critical path
+- negative path
+- regression
+Acceptance:
+- critical happy path passes
+
+AGENT 25 — DEPLOY
+- frontend
+- backend
+- MongoDB
+- Cloudinary
+- email
+- CORS
+- env
+- health
+- webhook
+Acceptance:
+- deployed app usable
+- deployment instructions documented
+
+AGENT 26 — PORTFOLIO
+- README
+- screenshots
+- architecture
+- demo video script
+- seed accounts
+- feature map
+- GitHub presentation
+
+AGENT 27 — SALES ASSETS
+Create service positioning based on actual implemented modules:
+- React bug fix
+- MERN bug fix
+- e-commerce fix
+- Node/Express API fix
+- React dashboard
+- performance optimization
+- payment integration
+- feature add
+Do not claim expertise or features that are not actually implemented.
+
+======================================================================
+53. ACCEPTANCE CRITERIA BY BUSINESS FLOW
+======================================================================
+
+FLOW A — CUSTOMER PURCHASE
+Given seeded product with stock
+When customer opens product
+And selects valid variant
+And adds to cart
+And applies valid coupon
+And enters address
+And chooses shipping
+And selects payment
+Then backend validates stock/price/coupon
+And authoritative total is computed
+And payment session created
+And verified webhook updates payment
+And order is created/finalized
+And cart is cleared appropriately
+And seller gets own sellerOrder
+And customer sees order
+And admin sees order/revenue
+And notification is emitted
+
+Failure cases:
+- insufficient stock
+- invalid coupon
+- seller suspended
+- changed price
+- duplicate webhook
+- invalid payment
+must all fail safely.
+
+FLOW B — SELLER ISOLATION
+Seller A:
+- can read/update own products
+- can read own seller orders
+- can see own earnings
+cannot:
+- edit Seller B product
+- see Seller B orders
+- change own role
+- approve own seller account
+- alter platform commission unless admin policy permits
+
+FLOW C — ADMIN
+Admin can:
+- approve seller
+- suspend seller
+- moderate product
+- manage category/brand
+- view orders
+- view analytics
+- process payout simulation
+- moderate review
+
+FLOW D — REVIEW
+Only completed purchase can create review.
+Frontend flags cannot bypass backend.
+
+FLOW E — WEBHOOK
+Same webhook event repeated:
+- must not double-pay
+- must not double-increment stock
+- must not duplicate order state
+- must not duplicate notifications if deduplication is required
+
+======================================================================
+54. DEMO SCRIPT
+======================================================================
+
+60-90 second demo:
+1. home
+2. search
+3. filter
+4. product
+5. variant
+6. add cart
+7. checkout
+8. Stripe TEST payment
+9. order created
+10. seller dashboard
+11. seller sees new order
+12. admin dashboard
+13. revenue/order
+14. optionally realtime toast
+
+Do not spend video scrolling through code.
+
+======================================================================
+55. PORTFOLIO SCREENSHOTS
+======================================================================
+
+At least:
+1. homepage
+2. product page
+3. search/filter
+4. cart
+5. checkout
+6. order tracking
+7. seller dashboard
+8. seller product management
+9. admin dashboard
+10. analytics
+11. public store
+12. mobile responsive
+
+======================================================================
+56. FIVERR / MONETIZATION POSITIONING
+======================================================================
+
+Do NOT initially sell:
+"I will build a complete Amazon clone."
+
+Sell narrow outcomes.
+
+GIG 1:
+React Bug Fix
+Scope:
+- UI
+- state
+- routing
+- forms
+- API
+- responsive
+
+GIG 2:
+MERN Bug Fix
+Scope:
+- React
+- Node
+- Express
+- MongoDB
+- auth
+- CRUD
+- deployment issues
+
+GIG 3:
+E-commerce Fix
+Scope:
+- cart
+- checkout
+- filters
+- login
+- order flow
+- payment integration issues
+
+GIG 4:
+React Performance
+- lazy loading
+- images
+- renders
+- bundle review
+- API requests
+- pagination
+- caching
+
+GIG 5:
+Node/Express API
+- errors
+- auth
+- validation
+- CRUD
+- Mongo
+- middleware
+- error handling
+
+GIG 6:
+React Admin Dashboard
+- KPI
+- charts
+- tables
+- filters
+- pagination
+- roles
+
+GIG 7:
+Feature Add
+- Stripe
+- coupon
+- wishlist
+- reviews
+- admin CRUD
+- search/filter
+- order tracking
+- email notifications
+
+Package boundaries:
+Basic = one small fix / one feature
+Standard = related set
+Premium = end-to-end module + tests + docs
+
+Never promise guaranteed reviews, guaranteed orders, guaranteed income, or guaranteed 5-star ratings.
+
+Revenue strategy:
+flagship app
+-> proof
+-> narrow gig
+-> micro-order
+-> review
+-> trust
+-> higher-ticket work
+
+======================================================================
+57. 72-HOUR REVENUE MVP
+======================================================================
+
+DAY 1:
+- project audit
+- setup
+- auth
+- product model
+- category
+- catalog
+- search
+- filters
+- premium responsive UI
+
+DAY 2:
+- cart
+- guest cart
+- merge
+- checkout
+- Stripe test
+- webhook
+- orders
+- admin basics
+
+DAY 3:
+- seller basic
+- store page
+- seller dashboard
+- polish
+- seed data
+- screenshots
+- README
+- demo script
+- deploy
+- first outreach assets
+
+Do not overbuild:
+- mobile app
+- microservices
+- Spring Boot
+- advanced AI
+- real courier integration
+- real payout system
+- 30+ admin pages
+- complex dispute engine
+- perfect tax engine
+
+======================================================================
+58. FIRST-INCOME REALISM
+======================================================================
+
+First income in 1-3 days is a goal, not a guarantee.
+
+Use flagship project as proof, not as the product you try to sell as one giant cheap order.
+
+Prioritize:
+- bug fixes
+- small feature additions
+- narrow e-commerce outcomes
+- clear scope
+- rapid delivery
+- honest claims
+
+Never market fake "5+ years" unless true.
+Never claim "enterprise" for a small demo without qualification.
+Never claim production payment processing if only test mode exists.
+
+======================================================================
+59. FINAL DEPLOYMENT CHECKLIST
+======================================================================
+
+[ ] .env not committed
+[ ] provided exposed secrets rotated
+[ ] MongoDB URI replaced with new credential
+[ ] JWT secrets replaced
+[ ] mail API key rotated
+[ ] Stripe key rotated
+[ ] production CLIENT_URL set
+[ ] CORS exact
+[ ] secure cookies enabled where applicable
+[ ] webhook URL configured
+[ ] webhook signature verified
+[ ] seed run
+[ ] admin demo works
+[ ] seller demo works
+[ ] customer demo works
+[ ] guest cart works
+[ ] cart merge works
+[ ] coupon backend validation works
+[ ] stock revalidation works
+[ ] price revalidation works
+[ ] order split works
+[ ] seller isolation tested
+[ ] admin permissions tested
+[ ] reviews protected
+[ ] uploads validated
+[ ] loading/empty/error states
+[ ] mobile tested
+[ ] lint passes
+[ ] typecheck passes
+[ ] tests pass
+[ ] build passes
+[ ] deployed health endpoint works
+[ ] production logs safe
+[ ] README updated
+[ ] API docs updated
+[ ] architecture docs updated
+[ ] screenshots updated
+[ ] demo script updated
+
+======================================================================
+60. FINAL QUALITY BAR
+======================================================================
+
+FUNCTIONAL:
+- all core flows work
+- no broken routes
+- no fake payment success
+- no fake permissions
+- no silent data loss
+- no duplicate payment side effects
+
+SECURITY:
+- no secrets
+- validation
+- authorization
+- ownership checks
+- secure cookies
+- webhook verification
+- rate limit
+- safe upload
+
+UX:
+- mobile responsive
+- loading
+- empty
+- error
+- success
+- accessible forms
+
+ENGINEERING:
+- strict TypeScript
+- clean separation
+- reusable components
+- meaningful commits
+- tests
+- docs
+
+PORTFOLIO:
+- screenshots
+- demo
+- architecture diagram
+- API docs
+- database docs
+- deployment docs
+- clear feature list
+- honest limitations
+
+======================================================================
+61. AGENT FINAL RESPONSE FORMAT
+======================================================================
+
+At the end of EVERY major task, agent MUST return:
+
+TASK:
+STATUS: DONE / BLOCKED / PARTIAL
+
+FILES CHANGED:
+- ...
+
+FILES CREATED:
+- ...
+
+COMMANDS RUN:
+- ...
+
+TESTS:
+- ...
+
+BUILD:
+- ...
+
+SECURITY:
+- ...
+
+MANUAL VERIFICATION:
+- ...
+
+KNOWN ISSUES:
+- ...
+
+NEXT TASK:
+- ...
+
+No "looks good" without evidence.
+
+======================================================================
+62. SOURCE-ALIGNED PRODUCT FEATURE MAP
+======================================================================
+
+This master TZ consolidates the supplied source requirements:
+- React/TypeScript + Vite + Tailwind + Redux Toolkit + RTK Query
+- Node/Express/TypeScript + MongoDB/Mongoose + JWT
+- Stripe test payment + webhook
+- Cloudinary + Multer
+- Socket.IO realtime
+- Nodemailer/transactional email
+- Admin/Seller/Customer/Guest roles
+- Product variants and inventory
+- Search/filter/sort/pagination
+- Guest cart + merge
+- Checkout + coupons + shipping
+- Orders + SellerOrders
+- Commission/payout workflow
+- Reviews/wishlist/recently viewed
+- Flash sale
+- Notifications
+- Analytics
+- Security
+- Performance
+- SEO
+- testing
+- seed data
+- README/API docs
+- Fiverr modular monetization
+- agent task protocol
+- definition of done
+
+======================================================================
+63. IMPORTANT IMPLEMENTATION PRINCIPLES
+======================================================================
+
+1. Preserve existing good code.
+2. Do not rewrite unrelated files.
+3. Prefer simple maintainable solutions.
+4. Avoid premature microservices.
+5. Avoid fake abstraction.
+6. Keep external providers behind adapters.
+7. Keep financial logic server-side.
+8. Keep authorization server-side.
+9. Keep secrets outside source code.
+10. Prefer idempotent side effects.
+11. Prefer deterministic business rules.
+12. Make locale and currency first-class.
+13. Make testing part of feature work.
+14. Do not postpone security to the very end.
+15. Do not call a feature complete until acceptance criteria pass.
+
+======================================================================
+64. DONE COMMAND SET (ADAPT TO PACKAGE MANAGER)
+======================================================================
+
+Examples only; detect the repo's actual package manager.
+
+Install:
+npm ci
+or pnpm install --frozen-lockfile
+or yarn --frozen-lockfile
+
+Quality:
+npm run lint
+npm run typecheck
+npm test
+npm run build
+
+E2E:
+npm run test:e2e
+
+Seed:
+npm run seed
+
+The agent must use the actual scripts present in package.json and may add missing safe scripts.
+
+======================================================================
+65. FINAL MASTER ORDER
+======================================================================
+
+FIRST:
+Audit.
+
+SECOND:
+Secure foundation.
+
+THIRD:
+Auth.
+
+FOURTH:
+Catalog.
+
+FIFTH:
+Cart.
+
+SIXTH:
+Checkout/payment.
+
+SEVENTH:
+Orders.
+
+EIGHTH:
+Seller.
+
+NINTH:
+Admin.
+
+TENTH:
+Realtime/notifications.
+
+ELEVENTH:
+Reviews/wishlist/promotions.
+
+TWELFTH:
+i18n/Uzbek/UZS/Asia-Tashkent.
+
+THIRTEENTH:
+Security + performance.
+
+FOURTEENTH:
+Testing.
+
+FIFTEENTH:
+Deploy.
+
+SIXTEENTH:
+Docs/portfolio/sales assets.
+
+FINAL:
+Only declare release when the full quality bar passes.
+
+======================================================================
+66. CURRENT EXTERNAL SERVICE NOTES (VERIFIED FOR 2026 CONTEXT)
+======================================================================
+
+- MongoDB Atlas currently offers a free cluster tier suitable for small development/PoC use.
+- Cloudinary currently offers a free plan with image/video upload, transformation and CDN capabilities subject to quotas.
+- Resend currently offers a free tier for transactional email subject to monthly/daily limits.
+- Render currently offers a free web-service/static-site route, but free web services can spin down after inactivity; this is not equivalent to always-on production.
+- Cloudflare Pages currently has a free plan for static asset delivery and has current documented limits.
+- Vercel Hobby is free but current terms restrict it to personal/non-commercial use, so do not use Hobby as the commercial deployment assumption for a Fiverr-facing e-commerce business.
+- GitHub Pages is not appropriate for running an online commercial e-commerce site under its current usage terms.
+- Stripe currently does not list Uzbekistan among its supported merchant countries for normal production payments; use Stripe primarily for test/demo here unless the business is legally established in a supported jurisdiction and meets Stripe requirements.
+- Click Business provides Uzbekistan-focused merchant payment acceptance and developer/integration resources.
+- Uzum Bank Partners provides online payment/merchant APIs and webhooks for partner businesses.
+- Octo provides payment APIs for web/mobile integration and requires merchant onboarding.
+
+Do not hard-code these provider assumptions without re-checking the provider's current documentation before production launch.
+
+======================================================================
+67. ABSOLUTE NO-GO LIST
+======================================================================
+
+Never:
+- expose secrets
+- commit .env
+- fake payment
+- fake payout
+- fake analytics
+- fake seller permission
+- trust frontend price
+- trust frontend role
+- trust frontend stock
+- trust frontend commission
+- mark payment paid from success page
+- skip webhook verification
+- let seller access another seller's data
+- log passwords/tokens
+- accept arbitrary upload types
+- use local filesystem as production shared storage without a deliberate persistence strategy
+- tell buyer "5 years experience" unless true
+- promise guaranteed income/orders
+- use GitHub Pages for a commercial e-commerce transaction site
+- use Vercel Hobby as the commercial production plan
+
+======================================================================
+68. FINAL ONE-SENTENCE PRODUCT PITCH
+======================================================================
+
+MarketForge is a production-style multi-vendor e-commerce platform built with React, TypeScript, Node.js, Express, MongoDB and a provider-agnostic payments layer, featuring secure authentication, catalog/search, variant-aware inventory, cart/checkout, seller stores, admin analytics, order lifecycle management, localized Uzbek/Russian/English UX, and realtime notifications.
+
+======================================================================
+69. FINAL AGENT COMMAND
+======================================================================
+
+START NOW.
+
+Read the repository first.
+Do not assume implementation status from this TZ.
+Do not skip audit.
+Do not rewrite everything.
+Implement in small verified phases.
+After every phase, run the applicable checks.
+Fix regressions immediately.
+Never introduce secrets.
+Never fake external integrations.
+Never claim production readiness without passing the quality gates.
+
+The target is not "a pretty demo".
+The target is:
+REAL BUSINESS LOGIC
++ REAL API
++ REAL DATABASE
++ REAL AUTH
++ REAL ROLE SECURITY
++ REAL CART
++ REAL CHECKOUT
++ VERIFIED TEST PAYMENT
++ REAL ORDER LIFECYCLE
++ REAL SELLER ISOLATION
++ REAL ADMIN CONTROL
++ REAL TESTS
++ REAL DEPLOYMENT
++ HONEST DOCUMENTATION
+
+End of MASTER AGENT PRODUCTION TZ.
+
+==============================================================================
+ULTRA-DETAILED IMPLEMENTATION ADDENDUM — MARKETFORGE
+==============================================================================
+
+0. PURPOSE
+----------
+This addendum extends the existing MarketForge master TZ into a deeper execution
+specification. It does not replace the original business direction. It makes the
+requirements more explicit at the entity, endpoint, state-transition, security,
+concurrency, testing, UI, deployment and release-gate levels.
+
+The source project defines the flagship as a production-style multi-vendor
+commerce platform, not a basic shop, with frontend, API, database, auth,
+payments, roles, seller workflow, admin analytics, real-time events and security.
+It also explicitly prioritizes a Revenue MVP before the larger portfolio system.
+
+1. NON-NEGOTIABLE ENGINEERING PRINCIPLES
+-----------------------------------------
+1. The backend is the authority for permissions, prices, discounts, stock,
+   commissions, order state and payment state.
+2. The frontend is an interaction layer, never the security boundary.
+3. All public write endpoints must validate input.
+4. Every resource mutation must verify ownership or role permission.
+5. Every money-related operation must use exact arithmetic.
+6. Every provider webhook that causes a side effect must be idempotent.
+7. Historical orders must remain understandable even when catalog data changes.
+8. The application must fail safely when an external provider is unavailable.
+9. Free-tier infrastructure is for demo/low-volume deployment, not an
+   unlimited production guarantee.
+10. No fake functionality may be presented as complete functionality.
+
+2. DOMAIN BOUNDARIES
+--------------------
+The system should be understood as these bounded domains:
+
+A. Identity
+- users
+- sessions
+- passwords
+- verification
+- roles
+
+B. Catalog
+- products
+- variants
+- categories
+- brands
+- stores
+- media
+
+C. Discovery
+- search
+- filters
+- sorting
+- recommendations
+- recently viewed
+
+D. Commerce
+- carts
+- coupons
+- shipping
+- checkout
+- orders
+- seller orders
+
+E. Payments
+- payment attempts
+- provider events
+- refunds
+
+F. Marketplace
+- seller applications
+- stores
+- commissions
+- earnings
+- payouts
+
+G. Trust
+- reviews
+- moderation
+- reports
+
+H. Engagement
+- wishlist
+- notifications
+- chat
+
+I. Operations
+- admin dashboard
+- analytics
+- audit logs
+- exports
+
+J. Infrastructure
+- email
+- media
+- realtime
+- jobs
+
+Do not mix business rules across controllers when they belong to one domain service.
+
+3. CORE BUSINESS INVARIANTS
+----------------------------
+Invariant 01:
+A customer can only access his own private account data.
+
+Invariant 02:
+A seller can only mutate products owned by the seller's store.
+
+Invariant 03:
+A seller can only see sellerOrders belonging to that seller's store(s).
+
+Invariant 04:
+An order snapshot never depends on the current product price for historical display.
+
+Invariant 05:
+A payment cannot become authoritative merely because the browser landed on a success page.
+
+Invariant 06:
+A payment event can be delivered multiple times without producing duplicate side effects.
+
+Invariant 07:
+Stock can never become negative.
+
+Invariant 08:
+The total shown in checkout is recalculated by the server before the order/payment
+transaction is created.
+
+Invariant 09:
+A review marked verified purchase must be provable from a real completed order.
+
+Invariant 10:
+A seller cannot approve himself.
+
+Invariant 11:
+An admin-only resource cannot be mutated by changing role/ID fields in the body.
+
+Invariant 12:
+A suspended seller cannot perform seller mutations that require active status.
+
+Invariant 13:
+A disabled product is not publicly purchasable.
+
+Invariant 14:
+A coupon cannot be used after expiry or beyond usage limits.
+
+Invariant 15:
+A coupon cannot make the final payable amount negative.
+
+Invariant 16:
+A refund cannot exceed the amount actually paid.
+
+Invariant 17:
+Commission reversal cannot create a negative seller earning unless explicitly designed
+for recovery adjustments.
+
+Invariant 18:
+An archived/deleted product does not destroy order history.
+
+Invariant 19:
+A private notification/order payload is never broadcast to unauthorized users.
+
+Invariant 20:
+Sensitive secrets never appear in logs, client bundles or committed source.
+
+4. CANONICAL IDENTIFIER RULES
+-----------------------------
+Use ObjectId/UUID internal identifiers according to project convention.
+Use human-friendly identifiers only for public display.
+
+Examples:
+- ObjectId: internal resource identity
+- ORD-XXXXXXXX: orderNumber
+- SKU: product/variant identifier
+- store slug: public URL
+- product slug: public URL
+
+Do not use sequential public IDs for sensitive resources when they make enumeration
+unnecessarily easy.
+
+5. REQUEST CONTEXT
+------------------
+Every authenticated request should resolve a request context similar to:
+
+requestContext = {
+  requestId,
+  userId,
+  role,
+  storeIds,
+  locale,
+  timezone,
+  ip,
+  userAgent
+}
+
+Only trusted server-derived values may be used for authorization.
+
+6. ERROR TAXONOMY
+-----------------
+Use stable application error codes:
+
+AUTH_REQUIRED
+AUTH_INVALID
+AUTH_EXPIRED
+AUTH_REFRESH_REUSED
+FORBIDDEN
+RESOURCE_NOT_FOUND
+RESOURCE_CONFLICT
+VALIDATION_ERROR
+INVALID_STATE
+INSUFFICIENT_STOCK
+COUPON_INVALID
+COUPON_EXPIRED
+COUPON_LIMIT_REACHED
+SELLER_NOT_APPROVED
+SELLER_SUSPENDED
+PRODUCT_UNAVAILABLE
+PAYMENT_REQUIRED
+PAYMENT_FAILED
+PAYMENT_SIGNATURE_INVALID
+PAYMENT_EVENT_DUPLICATE
+REFUND_NOT_ALLOWED
+REFUND_AMOUNT_INVALID
+UPLOAD_INVALID
+UPLOAD_TOO_LARGE
+RATE_LIMITED
+INTERNAL_ERROR
+
+Frontend must map known error codes to localized, user-friendly messages.
+
+7. USER STATE MACHINE
+---------------------
+ACTIVE
+BLOCKED
+DEACTIVATED
+
+Register -> ACTIVE after configured verification rules.
+Blocked -> cannot login/use protected operations.
+Deactivated -> sessions invalidated and sensitive actions rejected.
+
+8. SELLER STATE MACHINE
+-----------------------
+PENDING
+APPROVED
+REJECTED
+SUSPENDED
+
+PENDING:
+- can edit application
+- cannot sell if approval required
+
+APPROVED:
+- can create/manage store resources if configured
+
+REJECTED:
+- can update and resubmit
+
+SUSPENDED:
+- public store policy determines visibility
+- seller mutations are blocked
+- existing orders remain accessible operationally where necessary
+
+Every state change records:
+- actor
+- old state
+- new state
+- reason
+- timestamp
+
+9. STORE STATE MACHINE
+----------------------
+DRAFT
+PENDING_APPROVAL
+ACTIVE
+SUSPENDED
+ARCHIVED
+
+A store cannot be active if its owner is blocked/suspended when business policy requires
+that relationship.
+
+10. PRODUCT STATE MACHINE — DETAILED
+-------------------------------------
+DRAFT:
+- private
+- seller can edit
+- incomplete fields allowed
+
+REVIEW:
+- submitted to moderation
+- seller editing behavior depends on policy
+
+PUBLISHED:
+- public
+- purchasable if stock/payment rules allow
+
+PAUSED:
+- not publicly purchasable
+- retained for seller/admin use
+
+ARCHIVED:
+- not publicly visible/purchasable
+- historical references preserved
+
+Every transition validates required fields.
+Example: publishing requires title, price, category, store, at least one valid image,
+valid stock state and active store.
+
+11. ORDER + PAYMENT STATE SEPARATION
+------------------------------------
+Do not collapse all order/payment meanings into one field.
+
+Order fulfillment state:
+PENDING
+CONFIRMED
+PROCESSING
+PACKED
+SHIPPED
+DELIVERED
+COMPLETED
+CANCELLED
+RETURN_REQUESTED
+RETURNED
+
+Payment state:
+UNPAID
+PENDING
+PAID
+FAILED
+PARTIALLY_REFUNDED
+REFUNDED
+
+A paid order can still be processing.
+A cancelled unpaid order is not a refunded order.
+A refunded payment is not necessarily a delivered order.
+
+12. ORDER STATE TRANSITION TABLE
+---------------------------------
+PENDING -> PAID only through verified payment or configured COD policy.
+PENDING -> CANCELLED if customer/admin policy allows.
+PAID -> CONFIRMED.
+CONFIRMED -> PROCESSING.
+PROCESSING -> PACKED.
+PACKED -> SHIPPED.
+SHIPPED -> DELIVERED.
+DELIVERED -> COMPLETED.
+DELIVERED/COMPLETED -> RETURN_REQUESTED if eligible.
+RETURN_REQUESTED -> RETURNED after approval/receipt according to policy.
+Refund states are payment-driven and must not invent fulfillment transitions.
+
+13. PAYMENT ATTEMPT MODEL
+--------------------------
+For stronger observability, create PaymentAttempt separately when needed.
+
+PaymentAttempt:
+- _id
+- orderId
+- provider
+- amount
+- currency
+- clientIdempotencyKey
+- externalPaymentId
+- status
+- failureCode
+- failureMessageSafe
+- createdAt
+- updatedAt
+
+Unique constraints should prevent duplicate provider attempts from becoming separate
+logical successful payments.
+
+14. IDEMPOTENCY RULES
+---------------------
+Checkout request:
+client-generated idempotency key.
+
+Payment provider webhook:
+provider event ID unique.
+
+Refund:
+refund request idempotency key.
+
+Payout request:
+request idempotency key where applicable.
+
+If the same request is retried:
+- return the original result where safe
+- do not duplicate orders
+- do not duplicate payment
+- do not duplicate refund
+- do not duplicate payout request
+
+15. CART DATA MODEL
+-------------------
+Cart:
+- _id
+- userId optional
+- guestId optional
+- items[]
+- coupon snapshot/reference optional
+- updatedAt
+
+CartItem:
+- productId
+- storeId
+- variantId optional
+- title snapshot optional for UX
+- image snapshot optional for UX
+- quantity
+- lastKnownUnitPrice
+
+lastKnownUnitPrice is informational only.
+Checkout re-reads authoritative product price.
+
+16. CART OWNERSHIP RULE
+-----------------------
+Authenticated cart queries derive userId from auth context.
+Guest cart uses secure guest identifier.
+Never accept userId in body to select another user's cart.
+
+17. GUEST CART SECURITY
+-----------------------
+If server persists guest cart:
+- random high entropy guest ID
+- optional signed cookie
+- expiration
+- no predictable incremental ID
+
+If localStorage-only:
+- treat every value as untrusted input at merge time.
+
+18. CART MERGE ALGORITHM
+------------------------
+1. Load user cart.
+2. Load guest cart.
+3. For each guest item:
+   - validate product exists
+   - validate published/available
+   - validate variant
+   - determine current stock
+   - merge by productId+variantId
+4. cap quantity by stock/max quantity.
+5. discard or mark unavailable items.
+6. save user cart.
+7. clear guest cart.
+8. return authoritative cart.
+
+19. COUPON ELIGIBILITY ALGORITHM
+--------------------------------
+1. normalize code case.
+2. load active coupon.
+3. validate current time.
+4. validate minimum order.
+5. validate customer eligibility.
+6. validate product/category/store restrictions.
+7. validate total usage.
+8. validate per-user usage.
+9. compute discount server-side.
+10. cap at configured maximum.
+11. never exceed subtotal.
+
+20. COUPON USAGE RACE
+---------------------
+If coupon maxUses=1 and two users submit simultaneously:
+- only one should successfully consume the limited use.
+
+Use atomic update/transaction strategy.
+Do not:
+read usedCount
+then later increment it
+without concurrency protection.
+
+21. SHIPPING CALCULATION
+------------------------
+Define a single ShippingService.
+
+Input:
+- destination
+- cart items
+- store grouping
+- shipping method
+- subtotal
+
+Output:
+- method
+- price
+- currency
+- estimated delivery
+- zone
+
+Future multi-vendor policy options:
+A. one platform-level shipping fee
+B. per-seller shipping
+C. free shipping threshold per seller
+D. blended calculation
+
+Pick one for MVP and document it; do not leave hidden ambiguity.
+
+22. TAX ABSTRACTION
+-------------------
+TaxService:
+calculate(orderContext)
+
+Returns:
+- taxable amount
+- tax amount
+- currency
+- rule identifier
+
+MVP may use configurable percentage if needed.
+Do not label this a complete legal tax engine.
+
+23. CHECKOUT VALIDATION OBJECT
+------------------------------
+Backend checkout validation should return:
+{
+  valid,
+  items,
+  subtotal,
+  discounts,
+  shipping,
+  tax,
+  total,
+  currency,
+  warnings,
+  changedItems
+}
+
+changedItems may include:
+- PRICE_CHANGED
+- STOCK_CHANGED
+- PRODUCT_UNAVAILABLE
+- VARIANT_UNAVAILABLE
+- SELLER_UNAVAILABLE
+- COUPON_REMOVED
+
+24. CHECKOUT COMMIT BOUNDARY
+----------------------------
+The system should define exactly where an order becomes persistent.
+
+Recommended:
+A. validate cart
+B. create order shell/hold if required
+C. create payment
+D. verify payment
+E. finalize order and inventory
+
+If order is created before payment:
+status must make it clear that it is unpaid/pending.
+
+Do not show an unpaid order as successful purchase.
+
+25. INVENTORY CONSISTENCY STRATEGY
+-----------------------------------
+For variant stock:
+atomic conditional decrement example conceptually:
+stock >= quantity -> decrement.
+
+If update modifies 0 documents:
+INSUFFICIENT_STOCK.
+
+For multi-item order:
+transaction if feasible.
+If transaction fails:
+compensating strategy documented.
+
+26. ORDER SNAPSHOT POLICY
+--------------------------
+Store enough immutable/snapshot data to render history:
+- product title
+- image URL/public reference
+- store name
+- variant description
+- unit price
+- quantity
+- line discount
+- tax component if needed
+- commission component for seller ledger
+
+Do not recalculate historical order using today's product values.
+
+27. DISCOUNT FUNDING POLICY
+---------------------------
+Every discount must have a funding source:
+- platform-funded
+- seller-funded
+- mixed
+
+This matters for commission and reporting.
+
+MVP may choose one simple policy, but it must be explicit.
+
+28. MULTI-VENDOR SHIPPING POLICY
+--------------------------------
+If one order has several sellers:
+Do not accidentally charge one seller's shipping twice or hide shipping entirely.
+
+The system should represent:
+- parent order shipping
+- seller order shipping allocation
+when needed.
+
+29. COMMISSION POLICY SNAPSHOT
+------------------------------
+SellerOrder stores:
+- commissionRateSnapshot
+- commissionAmount
+- earningAmount
+- baseAmount
+- discountAllocation
+
+If admin later changes default commission, old SellerOrders remain historically correct.
+
+30. SELLER BALANCE INVARIANTS
+-----------------------------
+Available balance cannot be negative unless explicit adjustment ledger supports negative
+reconciliation.
+
+Paid amount cannot exceed available balance for a payout.
+
+Approved payout must reserve/lock balance according to chosen ledger model.
+
+31. PAYOUT STATE MACHINE
+------------------------
+REQUESTED
+APPROVED
+PROCESSING
+PAID
+REJECTED
+FAILED
+
+Rules:
+REQUESTED -> APPROVED only admin/authorized manager.
+APPROVED -> PROCESSING when actual payout operation starts.
+PROCESSING -> PAID only confirmed external/internal payout result.
+PROCESSING -> FAILED if provider failure.
+REQUESTED -> REJECTED with reason.
+
+32. REAL PAYOUT BOUNDARY
+------------------------
+Portfolio may implement a payout workflow simulation.
+
+It must NOT pretend money was transferred if no real transfer occurred.
+
+UI wording:
+Correct: "Payout marked paid in demo ledger."
+Incorrect: "Money transferred successfully" when no transfer provider ran.
+
+33. PRODUCT PRICING SNAPSHOT
+----------------------------
+If discountPrice is stored, server derives:
+- final price
+- discount amount
+- percentage
+
+On checkout:
+current price wins.
+Cart snapshot does not override it.
+
+34. VARIANT PRICING
+-------------------
+If variants use priceAdjustment:
+finalVariantPrice = basePrice + adjustment.
+
+If priceOverride exists:
+finalVariantPrice = override.
+
+Never allow negative effective price.
+
+35. PRODUCT IMAGE RULES
+-----------------------
+A published product should have at least one valid public image unless business policy explicitly allows image-less products.
+
+Image DTO should include:
+- url
+- width
+- height
+- alt
+- order
+
+Use primary image deterministic selection.
+
+36. CATEGORY HIERARCHY
+----------------------
+Support parent categories if the source/project design requires hierarchy.
+
+For filters:
+Selecting a parent category may include descendants according to policy.
+
+Do not duplicate category IDs in URLs without normalization.
+
+37. SEARCH NORMALIZATION
+------------------------
+Normalize:
+- whitespace
+- Unicode where appropriate
+- case
+- punctuation where appropriate
+
+Keep human title unchanged.
+
+Use normalized fields for search/index if needed.
+
+38. SEARCH RELEVANCE
+--------------------
+When relevance sorting exists, define field weights:
+example conceptually:
+title > tags > brand > description.
+
+Do not silently switch between relevance and newest.
+
+39. FILTER SERIALIZATION
+------------------------
+Use canonical query parameter names.
+
+Example:
+category=electronics
+brand=apple,samsung
+minPrice=1000000
+maxPrice=5000000
+rating=4
+inStock=true
+sort=price_asc
+page=2
+limit=20
+
+Frontend URL state and backend parser must use same contract.
+
+40. SEARCH EMPTY STATE
+----------------------
+If zero results:
+- show active filters
+- clear filters action
+- suggested alternative
+- do not show unrelated fake products as if they match
+
+41. PRODUCT DETAIL CACHE INVALIDATION
+--------------------------------------
+Invalidation triggers:
+- product price changed
+- stock changed
+- status changed
+- images changed
+- review added/updated/deleted
+- featured changed
+
+RTK Query cache tags should reflect product identity.
+
+42. REVIEW AGGREGATION RULE
+---------------------------
+Exclude hidden/rejected reviews according to moderation policy.
+
+If review edited:
+adjust rating summary correctly.
+
+If review deleted:
+remove contribution.
+
+Test decimal average formatting.
+
+43. VERIFIED PURCHASE PROOF
+---------------------------
+A review can be verified only if:
+- same user owns order
+- order completed/delivered according to policy
+- order contains product
+
+If seller has multiple stores:
+verify exact store/product relation.
+
+44. REVIEW MEDIA SECURITY
+-------------------------
+Review images follow same storage validation as product images.
+
+Do not let a customer attach arbitrary script/executable file.
+
+45. STORE RATING
+----------------
+If store rating is derived from product reviews:
+Document whether product review contributes directly or through store membership.
+
+Do not update two conflicting sources.
+
+46. PUBLIC STORE SEO
+--------------------
+Store page should have:
+- slug
+- title
+- description
+- canonical
+- OpenGraph
+- active product count
+
+If store is suspended/private:
+public indexing policy must be explicit.
+
+47. ADMIN MODERATION QUEUE
+--------------------------
+Admin queue filters:
+- pending sellers
+- pending products
+- reported reviews
+- reported products
+- payout requests
+- refund requests
+
+Each row:
+- identifier
+- actor
+- target
+- createdAt
+- reason
+- status
+- action
+
+48. ADMIN ACTION CONFIRMATION
+------------------------------
+Destructive actions require confirmation:
+- suspend seller
+- delete/archive product
+- block user
+- reject seller
+- hide review
+- approve payout
+
+Use explicit action wording, not generic "Are you sure?".
+
+49. AUDIT EVENT TAXONOMY
+------------------------
+USER_ROLE_CHANGED
+USER_BLOCKED
+USER_UNBLOCKED
+SELLER_APPLIED
+SELLER_APPROVED
+SELLER_REJECTED
+SELLER_SUSPENDED
+PRODUCT_CREATED
+PRODUCT_PUBLISHED
+PRODUCT_PAUSED
+PRODUCT_ARCHIVED
+ORDER_STATUS_CHANGED
+PAYMENT_STATUS_CHANGED
+REFUND_CREATED
+REFUND_PROCESSED
+PAYOUT_REQUESTED
+PAYOUT_APPROVED
+PAYOUT_REJECTED
+COUPON_CREATED
+COUPON_DISABLED
+REVIEW_MODERATED
+SETTINGS_CHANGED
+
+50. AUDIT LOG IMMUTABILITY
+--------------------------
+Normal users cannot edit audit logs.
+Admin should not be able to silently rewrite historical audit entries.
+If retention policy exists, deletion should be controlled and documented.
+
+51. NOTIFICATION DEDUPLICATION
+------------------------------
+Some events may be retried.
+Use event/reference IDs to avoid duplicate notifications where needed.
+
+Example:
+orderId + eventType + userId
+unique logical key for email notification.
+
+52. EMAIL RETRY
+---------------
+Email delivery failures should enter retryable state if infrastructure supports it.
+
+Statuses:
+queued
+sent
+failed
+retrying
+
+Never retry indefinitely.
+
+53. PASSWORD RESET SECURITY
+---------------------------
+Forgot password response should not reveal whether account exists.
+
+Store reset token hash.
+
+When used:
+- mark consumed
+- invalidate old sessions optionally
+- notify account
+
+54. SESSION MANAGEMENT
+----------------------
+Optional Session model:
+- userId
+- refreshTokenHash
+- deviceLabel
+- userAgent
+- ip
+- createdAt
+- lastSeenAt
+- revokedAt
+
+User can view/revoke sessions later.
+
+55. BLOCKED ACCOUNT
+-------------------
+Blocked user:
+- existing sessions invalidated
+- cannot login
+- cannot comment/review/order
+- seller operations disabled
+
+Historical order data remains.
+
+56. ADMIN LAST-ADMIN SAFETY
+---------------------------
+If platform requires at least one admin:
+- prevent demoting the final admin
+- prevent deleting the final admin
+- require explicit emergency procedure otherwise.
+
+57. CORS POLICY
+---------------
+Development:
+localhost ports as explicitly configured.
+Production:
+exact frontend origin(s).
+
+Do not:
+credentials + wildcard origin.
+
+58. COOKIE POLICY
+-----------------
+Refresh cookie where used:
+- httpOnly
+- secure in production
+- sameSite explicitly chosen
+- path constrained where appropriate
+- expiry explicit
+
+CSRF strategy documented for cookie-authenticated mutation endpoints.
+
+59. CONTENT SECURITY POLICY
+---------------------------
+Where practical, configure CSP compatible with:
+- app domain
+- API domain
+- image CDN
+- payment provider
+- analytics provider if used
+
+Do not blindly use unsafe-inline/unsafe-eval unless necessary and documented.
+
+60. PAYMENT UI SECURITY
+-----------------------
+Never collect raw card data through custom backend forms if provider-hosted secure elements/checkout should be used.
+
+Do not log card information.
+
+61. CHECKOUT PRICE TAMPERING TEST
+----------------------------------
+Client sends:
+price=1 instead of 100000.
+
+Expected backend:
+loads actual product price.
+
+Client sends:
+discount=999999.
+
+Expected:
+ignored/recalculated.
+
+62. STOCK TAMPERING TEST
+------------------------
+Client sends:
+stock=9999.
+
+Expected:
+server ignores.
+
+63. COMMISSION TAMPERING TEST
+-----------------------------
+Seller sends:
+commissionRate=0.
+
+Expected:
+server uses configured rate.
+
+64. ROLE TAMPERING TEST
+-----------------------
+User sends:
+role=admin.
+
+Expected:
+rejected/ignored.
+
+65. STORE TAMPERING TEST
+------------------------
+Seller sends:
+storeId=otherSellerStore.
+
+Expected:
+rejected.
+
+66. ORDER ITEM TAMPERING TEST
+-----------------------------
+Client tries to create order item for unpublished product.
+Expected:
+rejected.
+
+Client tries to specify different seller store.
+Expected:
+server derives from product/store relation.
+
+67. SHIPPING TAMPERING TEST
+---------------------------
+Client sends shippingCost=0 for paid express method.
+Expected:
+server recalculates.
+
+68. COUPON TAMPERING TEST
+-------------------------
+Client sends couponDiscount=999999.
+Expected:
+server ignores and recalculates.
+
+69. TAX TAMPERING TEST
+----------------------
+Client sends tax=0.
+Expected:
+server derives from configured policy.
+
+70. PAYMENT AMOUNT MISMATCH
+---------------------------
+Webhook says amount differs from expected order amount.
+Expected:
+do not mark order paid.
+
+71. PAYMENT CURRENCY MISMATCH
+-----------------------------
+Webhook currency differs from order.
+Expected:
+reject/reconcile manually.
+
+72. PAYMENT ORDER MISMATCH
+--------------------------
+Webhook metadata references Order A but external payment belongs to another context.
+Expected:
+fail safe.
+
+73. REFUND LIMIT
+----------------
+Sum of refunds must never exceed captured/paid amount.
+
+74. PARTIAL REFUND ALLOCATION
+-----------------------------
+When one item is refunded:
+- item refund amount
+- line discount allocation
+- tax allocation
+- commission reversal
+must be deterministic.
+
+75. RETURN WINDOW
+-----------------
+Return policy should be configurable and snapshot-able.
+Example:
+7 days after delivery.
+
+Do not hard-code legal policy as universal truth.
+
+76. ORDER CANCELLATION WINDOW
+-----------------------------
+Eligibility depends on status and policy.
+
+Customer cannot cancel after shipment if policy disallows.
+Seller/admin may have additional operational overrides.
+
+77. ORDER TRACKING NUMBER
+-------------------------
+Seller can add tracking number only for own sellerOrder.
+
+Admin can modify global where policy allows.
+
+Customer sees tracking only for own order.
+
+78. SHIPPING CARRIER
+--------------------
+MVP:
+free-text carrier/tracking reference optional.
+
+Future:
+carrier adapter and tracking API.
+
+79. INVOICE GENERATION
+----------------------
+MVP:
+printable invoice view or PDF where feasible.
+
+Historical invoice data must use order snapshots.
+
+Do not claim fiscal receipt compliance without actual fiscal provider integration.
+
+80. PRODUCT EXPORT
+------------------
+CSV columns:
+SKU
+Title
+Category
+Brand
+Price
+Discount
+Stock
+Status
+Seller
+CreatedAt
+
+Seller export:
+own data only.
+
+Admin export:
+global data.
+
+81. PRODUCT IMPORT
+------------------
+Import pipeline:
+upload CSV
+-> parse
+-> validate
+-> preview
+-> report row errors
+-> commit valid rows according to policy
+
+Do not silently skip invalid records.
+
+82. BULK PRODUCT ACTIONS
+------------------------
+Admin:
+archive
+feature/unfeature
+category
+status
+
+Seller:
+own products only.
+
+Bulk action should display affected count and partial failures.
+
+83. FLASH SALE INVENTORY
+------------------------
+If flash sale stockLimit exists:
+it is an additional sale cap, not an excuse to ignore real product stock.
+
+Effective available quantity = min(product/variant stock, flash sale remaining limit).
+
+84. RECOMMENDATION SAFETY
+-------------------------
+Recommendations must only return:
+- published products
+- active stores
+- purchasable items where policy requires
+
+Never recommend hidden/admin-only products.
+
+85. RECENTLY VIEWED PRIVACY
+---------------------------
+Do not expose another account's recently viewed list.
+
+For guests, keep locally unless server tracking is explicitly needed.
+
+86. ANALYTICS PRIVACY
+---------------------
+Collect only necessary analytics fields.
+
+If collecting IP/device information:
+document purpose and retention.
+
+87. CONVERSION METRICS
+----------------------
+Possible funnel:
+product_view
+-> add_to_cart
+-> checkout_started
+-> payment_attempt
+-> paid_order
+
+Do not count client-side fake success as purchase.
+
+88. OBSERVABILITY METRICS
+-------------------------
+Backend metrics later:
+- API latency
+- error rate
+- checkout failure rate
+- payment webhook latency
+- payment failure rate
+- stock conflict rate
+- queue lag
+- email failure rate
+
+89. ALERTING PRIORITIES
+-----------------------
+CRITICAL:
+- payment webhook failures
+- duplicate payment anomaly
+- stock negative anomaly
+- DB unavailable
+- auth outage
+
+WARNING:
+- email failures
+- high API latency
+- repeated rate-limit events
+
+90. HEALTH CHECK SEMANTICS
+--------------------------
+GET /health/live
+= process alive
+
+GET /health/ready
+= dependencies ready according to readiness definition
+
+Do not return secrets.
+
+91. SEED IDEMPOTENCY
+--------------------
+Seed must use stable demo identities where practical.
+
+Running seed twice:
+- no uncontrolled duplicates
+- no duplicate unique fields
+
+92. SEED PAYMENT DATA
+---------------------
+Demo payment records must be explicitly demo/test if they are not provider-backed.
+Never represent synthetic payment as real settlement.
+
+93. DEMO ACCOUNT SAFETY
+-----------------------
+Demo credentials:
+- only development/demo
+- strong enough to prevent accidental production reuse
+- documented clearly
+
+94. UI DESIGN SYSTEM
+--------------------
+Use consistent tokens for:
+- spacing
+- typography
+- radius
+- borders
+- shadows
+- colors
+- states
+
+Avoid:
+- giant generic gradients
+- random component styles
+- inconsistent button sizes
+- excessive animation
+
+95. CUSTOMER NAVIGATION
+-----------------------
+Header:
+- logo
+- categories
+- search
+- wishlist
+- cart
+- account
+
+Mobile:
+- compact header
+- search access
+- cart count
+- account
+
+96. SEARCH UX
+-------------
+Autocomplete optional:
+- products
+- categories
+- stores
+
+Do not send full product objects for each keystroke.
+
+97. PRODUCT CARD PERFORMANCE
+----------------------------
+- responsive image
+- lazy load below fold
+- stable dimensions to reduce layout shift
+- no unnecessary API per card
+
+98. PRODUCT VARIANT UX
+----------------------
+If color/size combinations exist:
+- disable impossible combinations where possible
+- changing color may update image
+- selected variant must be visible in cart/order
+
+99. CART UI
+-----------
+Show:
+- seller grouping
+- item quantity
+- variant
+- unit price
+- discount
+- line total
+- stock message
+- shipping summary
+- coupon
+- grand total
+
+100. CHECKOUT UI
+----------------
+Step 1 address
+Step 2 delivery
+Step 3 payment
+Step 4 review
+
+Before final submit:
+- terms checkbox if required
+- latest total visible
+- latest stock warning
+
+101. CHECKOUT RETRY
+-------------------
+Payment failed:
+- preserve order/cart safely
+- allow retry without duplicate charge
+- refresh payment state from server
+
+102. ORDER SUCCESS PAGE
+-----------------------
+Display only server-confirmed order info.
+If payment is still pending:
+show "Payment pending" not "Payment successful".
+
+103. SELLER NEW ORDER UI
+------------------------
+Seller receives:
+- notification
+- order card
+- customer shipping information needed for fulfillment only
+
+Avoid exposing unnecessary customer PII.
+
+104. CUSTOMER PII MINIMIZATION
+------------------------------
+Seller needs only information required to fulfill order.
+Admin may have broader access.
+
+105. ADMIN PII ACCESS
+---------------------
+Admin access should be role-controlled and audited where sensitive.
+
+106. SUPPORT TICKET FOUNDATION
+-----------------------------
+Optional:
+SupportTicket:
+- userId
+- orderId optional
+- subject
+- message
+- status
+- priority
+- assignedAdmin
+- timestamps
+
+Do not build full helpdesk in P0.
+
+107. PROMOTION SAFETY
+---------------------
+A promotion never overrides server stock or product lifecycle.
+
+108. BANNER LINK SAFETY
+----------------------
+Only allow:
+- internal known routes
+OR
+- explicitly allowlisted external URLs.
+
+Prevent javascript: URLs.
+
+109. NOTIFICATION PREFERENCE
+----------------------------
+User settings:
+- order emails
+- marketing emails
+- notification email
+- in-app
+
+Transactional emails may have different policy from marketing emails.
+
+110. MARKETING EMAIL BOUNDARY
+-----------------------------
+Newsletter/email campaign is not P0.
+Require unsubscribe/preferences and provider-compliant setup before commercial sending.
+
+111. STORE POLICIES
+-------------------
+Store can have:
+- return policy
+- shipping policy
+- contact
+- terms
+
+Display clearly on public store and relevant checkout/order pages.
+
+112. USER LOCALE
+---------------
+preferredLanguage:
+uz
+ru
+en
+Fallback:
+uz
+
+113. NUMBER FORMATTING
+----------------------
+Use Intl.NumberFormat for locale-aware display.
+Currency from authoritative order/product data.
+
+114. DATE FORMATTING
+--------------------
+Store UTC timestamps.
+Display in configured/user timezone.
+
+115. REPORTING TIMEZONE
+-----------------------
+Admin reports must have explicit timezone definition.
+Default:
+Asia/Tashkent.
+
+116. SEARCH RESULT STABILITY
+----------------------------
+Use stable secondary sort by _id/createdAt so pagination does not shuffle unexpectedly.
+
+117. PAGINATION SAFETY
+----------------------
+Max page size configurable.
+Reject negative page.
+Reject invalid page.
+Clamp only where product policy explicitly prefers; otherwise return validation error.
+
+118. N+1 PREVENTION
+-------------------
+Product list should not query Store separately per product.
+Use populate/project or batched query according to measured performance.
+
+Seller dashboard should not query each order individually for seller names.
+
+119. ADMIN ANALYTICS QUERY SAFETY
+---------------------------------
+Date ranges must have max span for expensive reports.
+Use aggregation pipeline.
+Do not fetch all orders into Node memory.
+
+120. CSV EXPORT SCALE
+---------------------
+For large reports:
+stream or background job.
+MVP can cap export size and document the limit.
+
+121. PRODUCT VIEW COUNTER
+------------------------
+Use safe update/increment strategy.
+Do not lose counts due to replacing entire product document.
+
+122. DENORMALIZED COUNTERS
+--------------------------
+Counters:
+- soldCount
+- reviewCount
+- favoritesCount
+- viewCount
+
+Rules:
+- authoritative event/update path
+- periodic reconciliation job later
+
+123. COUNTER RECONCILIATION
+---------------------------
+Later admin job can compare:
+reviewCount vs actual visible reviews
+stock totals vs variants
+favoritesCount vs unique records
+
+If mismatch:
+repair with audit.
+
+124. PRODUCT ARCHIVE
+--------------------
+Archive instead of delete when historical references exist.
+
+125. CATEGORY ARCHIVE
+---------------------
+Do not delete category used by published/historical products without migration.
+
+126. BRAND ARCHIVE
+-----------------
+Same principle.
+
+127. STORE SUSPENSION
+--------------------
+If store suspended:
+- public products may be hidden according to policy
+- checkout blocked
+- existing paid orders remain operational
+- seller dashboard explains restriction
+
+128. SELLER SUSPENSION SECURITY
+-------------------------------
+Blocked/suspended seller tokens do not grant seller mutations.
+Auth middleware or authorization service checks current state, not only token role.
+
+129. TOKEN CLAIM LIMIT
+----------------------
+Do not place mutable business authorization state solely in long-lived JWT claims.
+Current user/store status should be checked as necessary.
+
+130. REFRESH ROTATION
+---------------------
+Old refresh token should be invalidated after successful rotation according to design.
+
+131. REFRESH TOKEN REUSE
+------------------------
+If old token reused:
+- reject
+- revoke token family/session as appropriate
+- audit security event.
+
+132. ACCOUNT ENUMERATION
+-----------------------
+Register/forgot password responses should avoid revealing sensitive account existence
+where appropriate.
+
+133. PASSWORD POLICY
+--------------------
+Minimum length and complexity should be documented, not arbitrary.
+
+134. MEDIA CLEANUP
+------------------
+If product image is removed:
+- remove association
+- optionally delete provider asset if not referenced elsewhere
+
+Need reference counting/policy before hard delete.
+
+135. ORPHAN MEDIA
+----------------
+Future cleanup job detects uploaded assets not referenced after safe grace period.
+
+136. UPLOAD LIMITS
+------------------
+Environment configurable:
+MAX_FILE_SIZE_MB
+MAX_PRODUCT_IMAGES
+MAX_REVIEW_IMAGES
+MAX_AVATAR_SIZE_MB
+
+137. WEBHOOK RAW BODY
+--------------------
+Stripe-style signature verification requires exact raw request body.
+Ensure middleware ordering does not transform it before verification.
+
+138. WEBHOOK ACK POLICY
+----------------------
+Do not wait unnecessarily for slow secondary email/analytics operations before acknowledging
+provider event.
+Critical state update must be reliable.
+
+139. WEBHOOK EVENT STORE
+-----------------------
+Optional EventInbox:
+- provider
+- eventId
+- eventType
+- receivedAt
+- processedAt
+- status
+- error
+
+Useful for replay/debugging.
+
+140. PAYMENT RECONCILIATION
+---------------------------
+Later job compares:
+internal payment records
+vs provider events/status
+
+Detect anomalies:
+- internal unpaid but provider paid
+- provider paid but order cancelled
+- duplicate external IDs
+
+141. CHECKOUT SESSION EXPIRY
+---------------------------
+Payment session can expire.
+Order/hold state must move safely to pending/expired according to policy.
+
+142. OUT-OF-ORDER PAYMENT EVENTS
+--------------------------------
+If failed arrives after success:
+server must not blindly revert paid order.
+Use explicit state-transition rules.
+
+143. REFUND WEBHOOK OUT-OF-ORDER
+--------------------------------
+Refund event before internal request may occur due to provider/admin actions.
+Store provider truth and reconcile safely.
+
+144. PROVIDER ADAPTER TESTING
+-----------------------------
+Every provider implementation should have contract tests:
+- create
+- status
+- webhook verify
+- refund
+- cancel
+
+145. LOCAL PAYMENT FUTURE ARCHITECTURE
+--------------------------------------
+Keep payment service provider-neutral so local Uzbek gateway adapters can be added without
+rewriting OrderService.
+
+146. FEATURE FLAG STRATEGY
+-------------------------
+Optional env/config flags:
+ENABLE_WISHLIST
+ENABLE_REVIEWS
+ENABLE_CHAT
+ENABLE_FLASH_SALE
+ENABLE_PWA
+ENABLE_GUEST_CHECKOUT
+ENABLE_LOCAL_PAYMENT
+
+Feature flags must not bypass security.
+
+147. GUEST CHECKOUT DECISION
+----------------------------
+Source material includes guest checkout as an option.
+Pick one explicit MVP policy:
+A. account required at checkout
+OR
+B. true guest checkout with secure guest order access.
+
+Do not half-implement both.
+
+148. GUEST ORDER SECURITY
+-------------------------
+If guest checkout is enabled:
+- secure high entropy order access token
+- limited details
+- email ownership verification where needed
+- token expiry
+- no sequential access.
+
+149. SUPPORT CHAT FOUNDATION
+----------------------------
+If chat is included before premium stage:
+- customer -> store/support
+- seller sees only own conversations
+- admin support access
+- message pagination
+- unread count
+- realtime optional.
+
+150. CHAT FILE SECURITY
+-----------------------
+Chat attachments inherit media security rules.
+
+151. SEARCH API SECURITY
+------------------------
+Never accept raw Mongo filter object from frontend.
+Build typed query from whitelisted parameters.
+
+152. CATEGORY FILTER SEMANTICS
+------------------------------
+Document whether selecting parent includes child categories.
+Use same semantics across URL, API and UI.
+
+153. BRAND FILTER SEMANTICS
+---------------------------
+Normalize IDs and active state.
+
+154. PRICE FILTER SEMANTICS
+---------------------------
+Define whether price filter uses:
+- current effective price
+OR
+- base price.
+
+Recommended public filter:
+effective current selling price.
+
+155. DISCOUNT FILTER
+--------------------
+"On sale" should mean authoritative effective price < compare/base price according to product model.
+
+156. RATING FILTER
+------------------
+Use stored aggregate rating but ensure hidden/rejected review updates are reflected.
+
+157. STOCK FILTER
+-----------------
+In-stock means current effective stock > 0.
+
+158. POPULARITY
+--------------
+Define whether popularity uses soldCount, views or composite score.
+Do not let a stale field be the only truth forever.
+
+159. FEATURED RULE
+-----------------
+Featured is admin/business-controlled.
+It must not be set by sellers unless explicitly permitted.
+
+160. RELATED PRODUCTS RULE
+--------------------------
+Only return published/active products.
+Exclude current product.
+Limit to a small number.
+
+161. PRODUCT SEO URL
+-------------------
+/product/:slug
+Slug stable after publication unless redirect strategy exists.
+
+162. STORE SEO URL
+-----------------
+/store/:slug
+Stable.
+
+163. CANONICAL URL RULE
+----------------------
+One canonical public URL per indexable resource.
+
+164. IMAGE ALT POLICY
+---------------------
+Seller/admin enters descriptive alt text.
+If missing, safely derive a non-spam fallback from title only when useful.
+
+165. STRUCTURED DATA
+-------------------
+Product JSON-LD must use actual price/currency/availability.
+Do not invent review counts/ratings.
+
+166. SITEMAP FRESHNESS
+---------------------
+lastmod should reflect real updatedAt/publishedAt data, not random dates.
+
+167. ROBOTS POLICY
+-----------------
+Do not block public product pages accidentally.
+Do not index private dashboard/API routes.
+
+168. PWA LIMITATION
+-------------------
+PWA does not replace a native mobile app.
+Implement only after core web commerce is stable.
+
+169. DARK MODE LIMITATION
+------------------------
+Dark mode must not alter business-critical meaning of status colors without accessible labels.
+
+170. THEME TOKENS
+-----------------
+Use semantic tokens:
+background
+foreground
+muted
+border
+primary
+danger
+warning
+success
+info
+Do not rely solely on color to communicate state.
+
+171. FORM UNSAVED CHANGES
+-------------------------
+Product editor should warn before navigating away with unsaved changes.
+
+172. IMAGE UPLOAD RETRY
+-----------------------
+If upload fails:
+- preserve other uploaded images
+- allow retry
+- do not mark product published prematurely.
+
+173. PRODUCT EDIT CONCURRENCY
+-----------------------------
+Optional version field:
+version/updateToken.
+If two seller sessions edit same product:
+warn against silently overwriting newer data.
+
+174. ADMIN/SELLER ACTION CONFIRMATION
+-------------------------------------
+Sensitive actions require explicit target and impact summary.
+
+175. MOBILE ADMIN
+-----------------
+Admin can be responsive but not necessarily feature-equivalent to desktop if feature priority says so.
+Customer core must be mobile-complete.
+
+176. USER FEEDBACK
+------------------
+Every mutation should produce one of:
+- optimistic safe update
+- saving state
+- success toast
+- error toast
+
+Do not show "Success" before the server confirms.
+
+177. RETRY POLICY
+-----------------
+Retry safe GETs automatically where appropriate.
+Do not automatically retry payment creation without idempotency.
+
+178. API TIMEOUTS
+-----------------
+Configure upstream/provider/request timeouts.
+Do not let a provider hang the whole web process indefinitely.
+
+179. EXTERNAL PROVIDER FAILURE
+------------------------------
+Payment down:
+show safe payment unavailable.
+
+Email down:
+order remains valid.
+
+Cloudinary down:
+upload fails, existing product data remains safe.
+
+Socket down:
+REST works.
+
+180. DB FAILURE
+--------------
+Return safe 503/temporary error where appropriate.
+Do not expose Mongo errors.
+
+181. RATE LIMIT RESPONSE
+------------------------
+429 with retry guidance when safe.
+
+182. REQUEST SIZE LIMIT
+----------------------
+JSON body limits.
+File upload limits.
+Prevent huge description/notes abuse.
+
+183. TEXT FIELD LENGTHS
+----------------------
+Define maximum lengths for:
+- title
+- shortDescription
+- description
+- tags
+- review
+- notes
+- seller bio
+- store description
+
+184. HTML/CONTENT SANITIZATION
+------------------------------
+If rich HTML is supported anywhere:
+- sanitize
+- allowlist
+- remove scripts/events
+- safe URL protocols
+
+185. PRODUCT DESCRIPTION SAFETY
+-------------------------------
+Markdown or HTML rendering must not create XSS.
+
+186. SELLER STORE DESCRIPTION SAFETY
+------------------------------------
+Same sanitization rules.
+
+187. REVIEW CONTENT SAFETY
+--------------------------
+Escape/sanitize review text.
+No raw HTML by default.
+
+188. SEARCH QUERY SAFETY
+------------------------
+Limit query length and strip control characters as appropriate.
+
+189. AUDIT + PRIVACY
+--------------------
+Audit logs may contain actor/resource metadata but should not become a hidden copy of all customer PII.
+
+190. ADMIN EXPORT PRIVACY
+-------------------------
+Exports should contain only fields required for the report.
+
+191. REPORT DATE RANGES
+----------------------
+Validate:
+from <= to
+maximum range configurable.
+Timezone explicit.
+
+192. DASHBOARD ZERO STATE
+-------------------------
+If no sales:
+show zero and useful explanation.
+Do not fabricate chart bars.
+
+193. CHART DATA SAFETY
+----------------------
+Missing dates should be filled with zero only when the metric semantics require a continuous series.
+
+194. SELLER ANALYTICS
+---------------------
+Views, favorites, orders and earnings all scope to seller's store only.
+
+195. ADMIN ANALYTICS
+--------------------
+Global data with optional date/store/category/seller filters.
+
+196. CUSTOMER ORDER ANALYTICS
+-----------------------------
+Customer should see only own history.
+
+197. ORDER NUMBER GENERATION
+----------------------------
+Use collision-safe generation.
+If human-readable date prefix is used, append random/counter-safe suffix.
+
+198. SEQUENCE COUNTER
+---------------------
+If sequence collection is used:
+atomic increment.
+Do not generate task/order numbers using in-memory counters.
+
+199. SLUG CONFLICT
+-----------------
+Collision handling must be deterministic and tested.
+
+200. FINAL RELEASE COMMAND
+-------------------------
+START NOW FROM THE ACTUAL REPOSITORY.
+
+Do not rebuild blindly.
+Do not skip audit.
+Do not skip tests.
+Do not claim production readiness without passing gates.
+
+First implement and verify the source-defined Revenue MVP.
+Then expand to seller/multi-vendor.
+Then reviews/wishlist/notifications/realtime/analytics.
+Then premium.
+Then enterprise only when measured need justifies it.
+
+The final system must be a real, testable, secure multi-vendor commerce product —
+not a visually impressive CRUD mock.
